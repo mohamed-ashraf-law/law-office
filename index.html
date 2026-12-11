@@ -443,6 +443,43 @@ select.law-input { appearance: none; background-image: none; padding-inline-end:
 .law-pw{min-height:38px;padding:6px 10px;font-size:13px}
 @media(min-width:900px){.law-hero-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.law-hero-value{font-size:40px}}
 
+/* dashboard v2 */
+.law-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media(min-width:780px){.law-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.law-kpi-grid .law-kpi{background:#fff;border:1px solid var(--law-rule);border-radius:14px;padding:12px 13px;box-shadow:0 1px 2px rgba(37,31,33,.04)}
+.law-kpi-grid .law-kpi-value{font-size:20px;font-weight:700}
+.law-svg{width:100%;height:auto;display:block;margin-top:4px}
+.law-svg-grid{stroke:#efebe9;stroke-width:1}
+.law-svg-bar{fill:#3f6f63;opacity:.9}
+.law-svg-line{fill:none;stroke:#c2705a;stroke-width:2;stroke-linejoin:round}
+.law-svg-dot{fill:#fff;stroke:#c2705a;stroke-width:2}
+.law-svg-x{font-size:9px;fill:#8d8789;font-family:inherit}
+.law-legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:11.5px;color:#585254;margin-top:8px}
+.law-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:5px;vertical-align:middle}
+.law-hbars{display:grid;gap:10px;margin-top:2px}
+.law-hbar{display:grid;grid-template-columns:78px 1fr auto;gap:8px;align-items:center;font-size:12.5px}
+.law-hbar-label{color:var(--law-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.law-hbar-track{height:9px;background:#f1edea;border-radius:6px;overflow:hidden}
+.law-hbar-fill{height:100%;background:linear-gradient(270deg,#3f6f63,#73a89a);border-radius:6px}
+.law-hbar-val{font-size:11.5px;color:var(--law-ink3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.law-donut-wrap{display:flex;gap:14px;align-items:center;margin-top:4px}
+.law-donut{width:110px;height:110px;flex:0 0 auto}
+.law-donut-track{fill:none;stroke:#f1edea;stroke-width:12}
+.law-donut-seg{fill:none;stroke-width:12}
+.law-donut-num{font-size:20px;font-weight:700;fill:#251f21}
+.law-donut-cap{font-size:9px;fill:#8d8789}
+.law-donut-legend{display:grid;gap:6px;font-size:12.5px;flex:1 1 auto;min-width:0}
+.law-donut-legend div{display:flex;align-items:center;gap:7px}
+.law-donut-legend i{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
+.law-donut-legend b{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.law-perf{display:grid;gap:0;margin-top:2px}
+.law-perf-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:13px;padding:8px 0;border-bottom:1px solid var(--law-rule)}
+.law-perf-row:last-child{border-bottom:0}
+.law-perf-val{font-weight:600;font-variant-numeric:tabular-nums}
+.law-delta{font-size:11px;padding:1px 7px;border-radius:999px;background:#eef4f1;color:#3f6f63;white-space:nowrap}
+.law-delta--down{background:#fbeeec;color:#b3261e}
+.law-delta--flat{background:#f4f1ef;color:#8d8789}
+
 </style>
 </head>
 <body>
@@ -474,6 +511,7 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-gate-btn{width:100%;padding:12px;border:0;border-radius:10px;background:#251f21;color:#fff;font-size:15px;font-weight:600}
 .law-gate-msg{font-size:13px;color:#b3261e;text-align:center;margin-top:10px;min-height:18px}
 </style>
+
 <div id="root"></div>
 <script>
 
@@ -484,6 +522,7 @@ body.law-signed #law-hosted-bar{display:flex}
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const CASE_STATUS = ['مفتوحة', 'قيد النظر', 'مؤجلة', 'محكومة', 'مغلقة'];
+const JOB_TITLES = ['محامي', 'محامي متدرب', 'مدير حسابات', 'محاسب', 'سكرتير', 'باحث قانوني', 'أخرى'];
 const CASE_TYPES = ['مدني', 'جنح', 'جنائي', 'تجاري', 'أسرة', 'عمالي', 'إداري', 'عقاري', 'تنفيذ', 'أخرى'];
 const PURPOSES = ['مرافعة', 'تأجيل', 'سماع شهود', 'خبرة', 'تحقيق', 'استئناف', 'تنفيذ', 'استلام مستندات', 'أخرى'];
 
@@ -1028,31 +1067,158 @@ function createApp(root, options) {
         return months.map((m) => ({ label: MONTHS[Number(String(m).slice(5, 7)) - 1] || '', value: by[m] }));
     }
 
+    /* ---- dashboard v2 ---- */
+    const CHART_COLORS = ['#3f6f63', '#73a89a', '#b7cfc7', '#d9c39a', '#c98b7a', '#8d8789'];
+
+    function moneyShort(n) {
+        const v = Math.round(num(n));
+        if (v >= 1000000) { return (Math.round(v / 100000) / 10) + ' مليون'; }
+        if (v >= 1000) { return (Math.round(v / 100) / 10) + ' ألف'; }
+        return String(v);
+    }
+
+    function monthEndISO(ym) {
+        const y = Number(String(ym).slice(0, 4));
+        const m = Number(String(ym).slice(5, 7));
+        return isoOf(new Date(y, m, 0));
+    }
+
+    function outstandingAt(dateIso) {
+        let total = 0;
+        db.cases.forEach((c) => {
+            if (c.openedAt && dateIso && c.openedAt > dateIso) { return; }
+            const fee = feeOf(c);
+            if (fee <= 0) { return; }
+            let paid = 0;
+            db.payments.forEach((p) => { if (p.caseId === c.id && (!p.date || !dateIso || p.date <= dateIso)) { paid += num(p.amount); } });
+            const left = fee - paid;
+            if (left > 0.5) { total += left; }
+        });
+        return total;
+    }
+
+    function monthCollected(ym) {
+        return db.payments.reduce((s, p) => s + (inMonth(p.date, ym) ? num(p.amount) : 0), 0);
+    }
+
+    function monthInvoiced(ym) {
+        return db.invoices.reduce((s, i) => s + (inMonth(i.issuedAt, ym) ? num(i.amount) : 0), 0);
+    }
+
+    function countIn(list, key, ym) {
+        return list.filter((x) => inMonth(x[key], ym)).length;
+    }
+
+    function chartBarsLine(points) {
+        const W = 340;
+        const H = 170;
+        const padT = 12;
+        const padB = 26;
+        const padL = 4;
+        const padR = 4;
+        const innerW = W - padL - padR;
+        const innerH = H - padT - padB;
+        let maxBar = 1;
+        let maxLine = 1;
+        points.forEach((p) => { maxBar = Math.max(maxBar, num(p.bars)); maxLine = Math.max(maxLine, num(p.line)); });
+        const step = innerW / points.length;
+        const bw = Math.min(26, step * 0.5);
+        let svg = '<svg class="law-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="التحصيل والمتأخرات">';
+        for (let i = 0; i <= 2; i += 1) {
+            const gy = padT + (innerH / 2) * i;
+            svg += '<line class="law-svg-grid" x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '"/>';
+        }
+        points.forEach((p, i) => {
+            const cx = padL + step * i + step / 2;
+            const h = Math.max(3, Math.round((num(p.bars) / maxBar) * innerH));
+            svg += '<rect class="law-svg-bar" x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + innerH - h) + '" width="' + bw.toFixed(1) + '" height="' + h + '" rx="4"/>';
+            svg += '<text class="law-svg-x" x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(p.label) + '</text>';
+        });
+        const pts = [];
+        points.forEach((p, i) => {
+            const cx = padL + step * i + step / 2;
+            const cy = padT + innerH - Math.round((num(p.line) / maxLine) * innerH);
+            pts.push(cx.toFixed(1) + ',' + cy.toFixed(1));
+        });
+        svg += '<polyline class="law-svg-line" points="' + pts.join(' ') + '"/>';
+        points.forEach((p, i) => {
+            const cx = padL + step * i + step / 2;
+            const cy = padT + innerH - Math.round((num(p.line) / maxLine) * innerH);
+            svg += '<circle class="law-svg-dot" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3"/>';
+        });
+        return svg + '</svg>';
+    }
+
+    function donutChart(items) {
+        const total = items.reduce((a, x) => a + x.value, 0);
+        const R = 40;
+        const C = 2 * Math.PI * R;
+        let off = 0;
+        let svg = '<svg class="law-donut" viewBox="0 0 110 110" role="img" aria-label="القضايا حسب الحالة">';
+        svg += '<circle class="law-donut-track" cx="55" cy="55" r="' + R + '"/>';
+        items.forEach((x) => {
+            if (!x.value) { return; }
+            const len = (x.value / Math.max(1, total)) * C;
+            svg += '<circle class="law-donut-seg" cx="55" cy="55" r="' + R + '" stroke="' + x.color + '"'
+                + ' stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '"'
+                + ' stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 55 55)"/>';
+            off += len;
+        });
+        svg += '<text class="law-donut-num" x="55" y="53" text-anchor="middle">' + total + '</text>';
+        svg += '<text class="law-donut-cap" x="55" y="68" text-anchor="middle">قضية</text>';
+        return svg + '</svg>';
+    }
+
+    function hbars(rows) {
+        let max = 1;
+        rows.forEach((r) => { max = Math.max(max, r.value); });
+        return '<div class="law-hbars">' + rows.map((r) => '<div class="law-hbar">'
+            + '<div class="law-hbar-label">' + esc(r.label) + '</div>'
+            + '<div class="law-hbar-track"><div class="law-hbar-fill" style="width:' + Math.max(3, Math.round((r.value / max) * 100)) + '%"></div></div>'
+            + '<div class="law-hbar-val">' + esc(r.note) + '</div>'
+            + '</div>').join('') + '</div>';
+    }
+
+    function perfRows(list) {
+        return '<div class="law-perf">' + list.map((r) => {
+            const d = r.prev > 0 ? Math.round(((r.cur - r.prev) / r.prev) * 100) : null;
+            const tone = d === null ? 'flat' : (d >= 0 ? 'up' : 'down');
+            const arrow = d === null ? '' : (d >= 0 ? '▲ ' : '▼ ') + Math.abs(d) + '%';
+            return '<div class="law-perf-row"><span>' + esc(r.label) + '</span>'
+                + '<span class="law-perf-val">' + esc(r.money ? money(r.cur) : String(r.cur)) + '</span>'
+                + '<span class="law-delta law-delta--' + tone + '">' + esc(arrow || 'جديد') + '</span></div>';
+        }).join('') + '</div>';
+    }
+
     function viewDash() {
         const t = totals();
-        const openCount = db.cases.filter((c) => c.status !== 'مغلقة' && c.status !== 'محكومة').length;
+        const openCases = db.cases.filter((c) => c.status !== 'مغلقة' && c.status !== 'محكومة');
+        const closedCount = db.cases.length - openCases.length;
         const up = upcomingSessions();
         const week = up.filter((s) => { const d = diffDays(s.date); return d !== null && d <= 7; }).length;
-        const dueList = db.cases.map((c) => ({ c: c, r: remainingOf(c) })).filter((x) => x.r > 0.5).sort((a, b) => b.r - a.r).slice(0, 5);
         const openT = tasksSorted().filter((x) => !x.done);
         const lateT = openT.filter((x) => { const d = diffDays(x.dueAt); return d !== null && d < 0; }).length;
         const series = collectionSeries();
-        const maxV = Math.max.apply(null, series.map((x) => x.value).concat([1]));
+        const months = lastMonths(6);
+        const outstanding = months.map((m) => outstandingAt(monthEndISO(m)));
         const thisMonth = series.length ? series[series.length - 1].value : 0;
         const prevMonth = series.length > 1 ? series[series.length - 2].value : 0;
         const delta = prevMonth > 0 ? Math.round(((thisMonth - prevMonth) / prevMonth) * 100) : null;
+        const collectRate = t.fee > 0 ? Math.round((t.paid / t.fee) * 100) : 0;
+        const ym = todayISO().slice(0, 7);
+        const lastYm = shiftMonth(ym, -1);
+        const dueCases = db.cases.filter((c) => feeOf(c) - paidFor(c.id) > 0.5).length;
 
         let html = '<div class="law-hero">'
             + '<div class="law-hero-top"><span class="law-hero-date">' + esc(fmtDate(todayISO())) + '</span>'
             + (auth && auth.officeName ? '<span class="law-hero-role">' + esc(auth.officeName) + '</span>' : '') + '</div>'
-            + '<div class="law-hero-value">' + esc(money(t.paid)) + '</div>'
-            + '<div class="law-hero-sub">إجمالي المحصل · من أتعاب ' + esc(money(t.fee)) + ' · متبقي ' + esc(money(t.due)) + '</div>'
+            + '<div class="law-hero-value">' + esc(money(thisMonth)) + '</div>'
+            + '<div class="law-hero-sub">محصل ' + esc(monthLabel(ym)) + (delta === null ? '' : ' · ' + (delta >= 0 ? '▲ ' : '▼ ') + Math.abs(delta) + '% عن الشهر اللي فات') + '</div>'
             + '<div class="law-hero-stats">'
-            + '<div><span>محصل الشهر ده</span><b>' + esc(money(thisMonth)) + '</b>'
-            + (delta === null ? '' : '<i class="' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '▲ ' : '▼ ') + Math.abs(delta) + '%</i>') + '</div>'
-            + '<div><span>قضايا مفتوحة</span><b>' + openCount + '</b></div>'
+            + '<div><span>إجمالي المحصل</span><b>' + esc(money(t.paid)) + '</b></div>'
+            + '<div><span>المتأخرات</span><b>' + esc(money(t.due)) + '</b></div>'
+            + '<div><span>قضايا مفتوحة</span><b>' + openCases.length + '</b></div>'
             + '<div><span>جلسات ٧ أيام</span><b>' + week + '</b></div>'
-            + '<div><span>مهام متأخرة</span><b class="' + (lateT ? 'red' : '') + '">' + lateT + '</b></div>'
             + '</div></div>';
 
         if (!db.cases.length && !db.clients.length) {
@@ -1061,18 +1227,72 @@ function createApp(root, options) {
             return html;
         }
 
-        html += '<div class="law-panel"><div class="law-panel-head"><h2>التحصيل آخر ٦ شهور</h2>'
-            + '<span class="law-head-note">' + esc(money(series.reduce((a, x) => a + x.value, 0))) + '</span></div>'
-            + '<div class="law-chart">' + series.map((x) => '<div class="law-bar-wrap">'
-                + '<div class="law-bar" style="height:' + Math.max(4, Math.round((x.value / maxV) * 100)) + '%"></div>'
-                + '<span>' + esc(x.label) + '</span></div>').join('') + '</div></div>';
+        html += '<div class="law-kpi-grid">'
+            + kpi('إجمالي الأتعاب', money(t.fee), db.cases.length + ' قضية')
+            + kpi('المحصل', money(t.paid), collectRate + '% من الأتعاب', 'teal')
+            + kpi('المتأخرات', money(t.due), dueCases + ' قضية عليها باقي', t.due > 0 ? 'red' : '')
+            + kpi('قضايا مفتوحة', String(openCases.length), closedCount + ' مقفولة أو محكومة')
+            + kpi('موكلين', String(db.clients.length), db.sessions.length + ' جلسة مسجلة')
+            + kpi('مهام متأخرة', String(lateT), openT.length + ' مهمة مفتوحة', lateT ? 'red' : '')
+            + '</div>';
+
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>التحصيل والمتأخرات</h2>'
+            + '<span class="law-head-note">آخر ٦ شهور</span></div>'
+            + chartBarsLine(series.map((x, i) => ({ label: x.label, bars: x.value, line: outstanding[i] })))
+            + '<div class="law-legend"><span><i style="background:#3f6f63"></i>محصل كل شهر · ' + esc(money(series.reduce((a, x) => a + x.value, 0))) + '</span>'
+            + '<span><i style="background:#c98b7a"></i>متأخرات آخر كل شهر · ' + esc(money(t.due)) + ' دلوقتي</span></div></div>';
+
+        const typeMap = {};
+        db.cases.forEach((c) => {
+            const k = c.type || 'أخرى';
+            if (!typeMap[k]) { typeMap[k] = { label: k, value: 0, paid: 0 }; }
+            typeMap[k].value += 1;
+            typeMap[k].paid += paidFor(c.id);
+        });
+        const typeRows = Object.keys(typeMap).map((k) => typeMap[k]).sort((a, b) => b.value - a.value);
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>القضايا حسب النوع</h2>'
+            + '<span class="law-head-note">' + db.cases.length + ' قضية</span></div>'
+            + hbars(typeRows.map((r) => ({ label: r.label, value: r.value, note: r.value + ' · ' + moneyShort(r.paid) + ' ج.م' })))
+            + '</div>';
+
+        const statusCount = {};
+        CASE_STATUS.forEach((s) => { statusCount[s] = 0; });
+        db.cases.forEach((c) => { const k = c.status || 'مفتوحة'; statusCount[k] = (statusCount[k] || 0) + 1; });
+        const statusItems = Object.keys(statusCount).map((k, i) => ({ label: k, value: statusCount[k], color: CHART_COLORS[i % CHART_COLORS.length] }));
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>القضايا حسب الحالة</h2></div>'
+            + '<div class="law-donut-wrap">' + donutChart(statusItems)
+            + '<div class="law-donut-legend">' + statusItems.map((x) => '<div><i style="background:' + x.color + '"></i><span>' + esc(x.label) + '</span><b>' + x.value + '</b></div>').join('') + '</div>'
+            + '</div></div>';
 
         html += '<div class="law-panel"><div class="law-panel-head"><h2>أقرب جلسات</h2>'
             + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="sessions">كل الجلسات</button></div>';
         html += up.length
-            ? up.slice(0, 5).map((x) => sessionRow(x, false)).join('')
+            ? up.slice(0, 6).map((x) => sessionRow(x, false)).join('')
             : '<div class="law-empty">مفيش جلسات مسجلة جاية.</div>';
         html += '</div>';
+
+        const balByClient = {};
+        db.cases.forEach((c) => {
+            const left = feeOf(c) - paidFor(c.id);
+            if (left > 0.5 && c.clientId) { balByClient[c.clientId] = (balByClient[c.clientId] || 0) + left; }
+        });
+        const topClients = Object.keys(balByClient).map((k) => ({ label: clientName(k), value: balByClient[k], note: money(balByClient[k]) }))
+            .sort((a, b) => b.value - a.value).slice(0, 5);
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>أعلى الموكلين بالأرصدة</h2>'
+            + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="fees">الأتعاب</button></div>'
+            + (topClients.length ? hbars(topClients) : '<div class="law-empty">مفيش أرصدة مستحقة على حد.</div>')
+            + '</div>';
+
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>أداء الشهر</h2>'
+            + '<span class="law-head-note">' + esc(monthLabel(ym)) + ' مقابل ' + esc(monthLabel(lastYm)) + '</span></div>'
+            + perfRows([
+                { label: 'قضايا جديدة', cur: countIn(db.cases, 'openedAt', ym), prev: countIn(db.cases, 'openedAt', lastYm) },
+                { label: 'جلسات', cur: countIn(db.sessions, 'date', ym), prev: countIn(db.sessions, 'date', lastYm) },
+                { label: 'دفعات', cur: countIn(db.payments, 'date', ym), prev: countIn(db.payments, 'date', lastYm) },
+                { label: 'محصل', cur: monthCollected(ym), prev: monthCollected(lastYm), money: true },
+                { label: 'فواتير', cur: monthInvoiced(ym), prev: monthInvoiced(lastYm), money: true }
+            ])
+            + '</div>';
 
         if (openT.length) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>مهام وتذكيرات</h2>'
@@ -1083,6 +1303,7 @@ function createApp(root, options) {
             html += '</div>';
         }
 
+        const dueList = db.cases.map((c) => ({ c: c, r: remainingOf(c) })).filter((x) => x.r > 0.5).sort((a, b) => b.r - a.r).slice(0, 5);
         html += '<div class="law-panel"><div class="law-panel-head"><h2>أتعاب لسه متحصلة</h2>'
             + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="fees">الأتعاب</button></div>';
         html += dueList.length
@@ -1095,6 +1316,7 @@ function createApp(root, options) {
         return html;
     }
 
+
     /* ---- team ---- */
     function viewTeam() {
         if (!auth) return '<div class="law-empty">إدارة الحسابات متاحة في النسخة المستضافة بس.</div>';
@@ -1106,6 +1328,8 @@ function createApp(root, options) {
             + field('full_name', 'اسم الموظف', '', { wide: true, placeholder: 'مثال: سارة أحمد' })
             + field('phone', 'رقم الموبايل', '', { required: true, inputmode: 'numeric', dir: 'ltr', placeholder: '01012345678' })
             + field('password', 'كلمة السر', '', { required: true, placeholder: '٦ حروف على الأقل' })
+            + field('job_title', 'الوظيفة', 'محامي', { type: 'select', options: optionsOf(JOB_TITLES) })
+            + field('job_title_other', 'وظيفة تانية', '', { placeholder: 'اكتبها لو اخترت أخرى' })
             + '</div><div class="law-actions">' + btn('ضيف الحساب', 'member-create', {}, 'law-btn--primary') + '</div></form>'
             + '<div class="law-hint" style="margin-top:8px">الموظف بيدخل برقم موبايله وكلمة السر. انت بس اللي تقدر تضيف حساب أو توقف حساب.</div></div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>الحسابات</h2></div>';
@@ -1113,7 +1337,7 @@ function createApp(root, options) {
             const isMe = auth.userId && m.user_id === auth.userId;
             return '<div class="law-row"><div class="law-row-main">'
                 + '<div class="law-name">' + esc(m.full_name || m.phone || m.user_id) + (isMe ? ' (انت)' : '') + '</div>'
-                + '<div class="law-meta">' + esc(m.phone || '') + ' · ' + (m.role === 'admin' ? 'مدير المكتب' : 'موظف') + ' · '
+                + '<div class="law-meta">' + esc(m.phone || '') + ' · ' + esc(m.job_title || (m.role === 'admin' ? 'مدير المكتب' : 'موظف')) + ' · '
                 + (m.active ? badge('شغال', 'law-badge--done') : badge('موقوف', 'law-badge--late')) + '</div>'
                 + '</div><div class="law-row-side">'
                 + (m.role === 'admin' ? '' :
@@ -2316,7 +2540,8 @@ function createApp(root, options) {
             new FormData(f).forEach((v, k) => { vals[k] = String(v == null ? '' : v).trim(); });
             if (!vals.phone || !vals.password) { setFlash('لازم رقم الموبايل وكلمة السر'); return; }
             setFlash('بضيف الحساب...');
-            auth.createMember({ phone: vals.phone, password: vals.password, full_name: vals.full_name }).then((res) => {
+            const job = vals.job_title === 'أخرى' ? (vals.job_title_other || 'أخرى') : (vals.job_title || '');
+            auth.createMember({ phone: vals.phone, password: vals.password, full_name: vals.full_name, job_title: job }).then((res) => {
                 if (res && res.error) { setFlash('مقدرتش أضيف الحساب: ' + res.error); return; }
                 setFlash('اتضاف الحساب');
                 if (auth.refresh) auth.refresh().then(render);
@@ -2473,6 +2698,32 @@ function createApp(root, options) {
 </script>
 <script>
 (function () {
+  var KEY = 'law-office-v1';
+  var memory = null;
+  var storageOk = true;
+  function readStore() { try { return window.localStorage.getItem(KEY); } catch (e) { storageOk = false; return memory; } }
+  function writeStore(text) { try { window.localStorage.setItem(KEY, text); storageOk = true; } catch (e) { storageOk = false; memory = text; } }
+  var initial = null;
+  var raw = readStore();
+  try { initial = raw ? JSON.parse(raw) : null; } catch (e) { initial = null; }
+  var seed = null;
+  if ((!initial || !initial.cases || !initial.cases.length) && seed) initial = seed;
+  var app = window.createApp(document.getElementById('root'), {
+    mode: 'standalone',
+    canPersist: storageOk,
+    load: function () { return initial; },
+    save: function (db) { writeStore(JSON.stringify(db)); }
+  });
+  window.lawApp = app;
+  var q = new URLSearchParams(window.location.search);
+  if (q.get('view')) app.go(q.get('view'));
+  if (q.get('tool') && app.setTool) app.setTool(q.get('tool'));
+  if (q.get('nopersist')) app.render();
+})();
+</script>
+
+<script>
+(function () {
   var SUPA = 'https://nbskfhrkzdwpcdflkoto.supabase.co';
   var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ic2tmaHJremR3cGNkZmxrb3RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjA1MDYsImV4cCI6MjExMjUzNjUwNn0.NQObX5XRYY0IJLYGGCdazZYPPefOcoWJOd29_v291qg';
   var SESSION_KEY = 'law.session.v2';
@@ -2507,25 +2758,31 @@ function createApp(root, options) {
     }); });
   }
   function loadMember(s) {
-    return fetch(SUPA + '/rest/v1/office_members?user_id=eq.' + s.user.id + '&select=office_id,role,active,phone,full_name', { headers: hdrs(s.access_token) })
+    return fetch(SUPA + '/rest/v1/office_members?user_id=eq.' + s.user.id + '&select=office_id,role,active,phone,full_name,permissions', { headers: hdrs(s.access_token) })
       .then(function (r) { return r.json(); })
       .then(function (rows) { return rows && rows.length ? rows[0] : null; });
   }
   function loadMembers(s, officeId) {
-    return fetch(SUPA + '/rest/v1/office_members?office_id=eq.' + officeId + '&select=user_id,phone,full_name,role,active,created_at&order=created_at', { headers: hdrs(s.access_token) })
+    return fetch(SUPA + '/rest/v1/office_members?office_id=eq.' + officeId + '&select=user_id,phone,full_name,role,active,job_title,permissions,created_at&order=created_at', { headers: hdrs(s.access_token) })
       .then(function (r) { return r.json(); }).then(function (rows) { members = Array.isArray(rows) ? rows : []; return members; });
   }
-  function loadDoc(s, officeId) {
-    return fetch(SUPA + '/rest/v1/office_state?office_id=eq.' + officeId + '&select=doc', { headers: hdrs(s.access_token) })
-      .then(function (r) { if (!r.ok) throw new Error('load'); return r.json(); })
-      .then(function (rows) { return rows && rows.length ? rows[0].doc : null; });
-  }
-  function saveDoc(s, officeId, doc) {
-    return fetch(SUPA + '/rest/v1/office_state', {
+  function officeApi(s, payload) {
+    return fetch(SUPA + '/functions/v1/office-api', {
       method: 'POST',
-      headers: Object.assign(hdrs(s.access_token), { Prefer: 'resolution=merge-duplicates' }),
-      body: JSON.stringify([{ office_id: officeId, doc: doc, updated_at: new Date().toISOString() }])
+      headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) { throw new Error((j && j.error) || 'office_api'); }
+        return j;
+      });
     });
+  }
+  function loadDoc(s) {
+    return officeApi(s, { action: 'load' }).then(function (j) { return (j && j.doc) || null; });
+  }
+  function saveDoc(s, doc) {
+    return officeApi(s, { action: 'save', doc: doc });
   }
   function adminCall(s, payload) {
     return fetch(SUPA + '/functions/v1/admin-users', {
@@ -2542,12 +2799,15 @@ function createApp(root, options) {
       role: member.role,
       userId: s.user.id,
       phone: member.phone,
+      memberName: member.full_name || member.phone || '',
+      permissions: member.permissions || null,
       officeName: (doc && doc.office && doc.office.name) || 'مكتب الأستاذ محمد أشرف',
       members: function () { return members; },
       refresh: function () { return loadMembers(s, member.office_id).then(function () { return members; }); },
-      createMember: function (p) { return adminCall(s, { action: 'create', phone: p.phone, password: p.password, full_name: p.full_name }); },
+      createMember: function (p) { return adminCall(s, { action: 'create', phone: p.phone, password: p.password, full_name: p.full_name, job_title: p.job_title }); },
       resetMember: function (p) { return adminCall(s, { action: 'reset', phone: p.phone, password: p.password }); },
-      toggleMember: function (p) { return adminCall(s, { action: p.active ? 'enable' : 'disable', phone: p.phone }); }
+      toggleMember: function (p) { return adminCall(s, { action: p.active ? 'enable' : 'disable', phone: p.phone }); },
+      updateMember: function (p) { return adminCall(s, { action: 'update', phone: p.phone, permissions: p.permissions, job_title: p.job_title }); }
     };
     app = window.createApp(root, {
       mode: 'standalone',
@@ -2556,7 +2816,7 @@ function createApp(root, options) {
       load: function () { return initial || {}; },
       save: function (db) {
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(function () { saveDoc(s, member.office_id, db); }, 600);
+        saveTimer = setTimeout(function () { saveDoc(s, db); }, 600);
       }
     });
     window.lawApp = app;
@@ -2569,7 +2829,7 @@ function createApp(root, options) {
     loadMember(s).then(function (member) {
       if (!member) { setSession(null); showGate('الحساب ده مش مربوط بأي مكتب. كلم مدير المكتب.'); return; }
       if (!member.active) { setSession(null); showGate('الحساب ده متوقف. كلم مدير المكتب.'); return; }
-      loadDoc(s, member.office_id).then(function (doc) { mount(s, member, doc); })
+      loadDoc(s).then(function (doc) { mount(s, member, doc); })
         .catch(function () { showGate('مش قادر أجيب بيانات المكتب دلوقتي. جرّب تحديث الصفحة.'); });
     }).catch(function () { showGate('مشكلة في الاتصال. جرّب تاني.'); });
   }
@@ -2588,6 +2848,5 @@ function createApp(root, options) {
   if (s && s.access_token) { gate.style.display = 'none'; document.body.classList.add('law-signed'); boot(s); } else showGate('');
 })();
 </script>
-
 </body>
 </html>
