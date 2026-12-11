@@ -420,6 +420,29 @@ select.law-input { appearance: none; background-image: none; padding-inline-end:
     .law-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+/* ---- premium dashboard ---- */
+.law-hero{background:linear-gradient(135deg,#251f21,#3d3438 60%,#4a3f42);color:#fff;border-radius:18px;padding:20px 18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(37,31,33,.18)}
+.law-hero-top{display:flex;justify-content:space-between;gap:10px;font-size:12px;opacity:.75}
+.law-hero-value{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.law-hero-sub{font-size:12.5px;opacity:.8}
+.law-hero-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.law-hero-stats>div{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px}
+.law-hero-stats span{display:block;font-size:11.5px;opacity:.75}
+.law-hero-stats b{font-size:17px;font-variant-numeric:tabular-nums}
+.law-hero-stats b.red{color:#ff8b8b}
+.law-hero-stats i{font-style:normal;font-size:11px;margin-inline-start:6px}
+.law-hero-stats i.up{color:#8fe0c6}
+.law-hero-stats i.down{color:#ff9c9c}
+.law-panel{background:#fff;border:1px solid var(--law-rule);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(37,31,33,.04)}
+.law-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.law-panel-head h2{font-size:15px;font-weight:600}
+.law-chart{display:flex;align-items:flex-end;gap:8px;height:130px;padding-top:8px}
+.law-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+.law-bar{width:100%;max-width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#73a89a,#3f6f63);min-height:4px}
+.law-bar-wrap span{font-size:11px;color:var(--law-ink3)}
+.law-pw{min-height:38px;padding:6px 10px;font-size:13px}
+@media(min-width:900px){.law-hero-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.law-hero-value{font-size:40px}}
+
 </style>
 </head>
 <body>
@@ -427,9 +450,9 @@ select.law-input { appearance: none; background-image: none; padding-inline-end:
 <div id="law-gate">
   <div class="law-gate-card">
     <div class="law-gate-title">مكتب المحاماة</div>
-    <div class="law-gate-sub">ادخل بالإيميل وكلمة السر بتوعك</div>
+    <div class="law-gate-sub">ادخل برقم موبايلك أو إيميلك وكلمة السر</div>
     <form id="law-gate-form">
-      <label class="law-gate-label">الإيميل<input id="law-gate-email" type="email" dir="ltr" autocomplete="username" required /></label>
+      <label class="law-gate-label">الموبايل أو الإيميل<input id="law-gate-email" type="text" dir="ltr" autocomplete="username" required /></label>
       <label class="law-gate-label">كلمة السر<input id="law-gate-pass" type="password" dir="ltr" autocomplete="current-password" required /></label>
       <button type="submit" class="law-gate-btn">دخول</button>
     </form>
@@ -451,7 +474,6 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-gate-btn{width:100%;padding:12px;border:0;border-radius:10px;background:#251f21;color:#fff;font-size:15px;font-weight:600}
 .law-gate-msg{font-size:13px;color:#b3261e;text-align:center;margin-top:10px;min-height:18px}
 </style>
-<noscript><div style="padding:16px;font-family:system-ui,sans-serif;direction:rtl">المتصفح ده مش شغال فيه جافاسكريبت. افتح اللينك في كروم أو سفاري.</div></noscript>
 <div id="root"></div>
 <script>
 
@@ -462,7 +484,7 @@ body.law-signed #law-hosted-bar{display:flex}
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const CASE_STATUS = ['مفتوحة', 'قيد النظر', 'مؤجلة', 'محكومة', 'مغلقة'];
-const CASE_TYPES = ['مدني', 'جنائي', 'تجاري', 'أسرة', 'عمالي', 'إداري', 'عقاري', 'تنفيذ', 'أخرى'];
+const CASE_TYPES = ['مدني', 'جنح', 'جنائي', 'تجاري', 'أسرة', 'عمالي', 'إداري', 'عقاري', 'تنفيذ', 'أخرى'];
 const PURPOSES = ['مرافعة', 'تأجيل', 'سماع شهود', 'خبرة', 'تحقيق', 'استئناف', 'تنفيذ', 'استلام مستندات', 'أخرى'];
 
 function esc(v) {
@@ -750,6 +772,7 @@ function tplById(id) {
 
 function createApp(root, options) {
     const opts = options || {};
+    const auth = opts.auth || null;
     const mode = opts.mode || 'file';
 
     let db = normalize(opts.load ? opts.load() : null);
@@ -903,11 +926,16 @@ function createApp(root, options) {
         ['invoices', 'الفواتير'],
         ['reports', 'التقارير'],
         ['search', 'بحث'],
+        ['team', 'الحسابات'],
         ['backup', 'نسخة احتياطية'],
     ];
 
+    function visibleTabs() {
+        return TABS.filter((t) => (t[0] === 'team' ? !!(auth && auth.role === 'admin') : true));
+    }
+
     function tabs() {
-        return '<div class="law-tabs" role="tablist">' + TABS.map((t) =>
+        return '<div class="law-tabs" role="tablist">' + visibleTabs().map((t) =>
             '<button type="button" role="tab" class="law-tab" aria-selected="' + (view === t[0] ? 'true' : 'false') + '" data-act="tab" data-view="' + t[0] + '">' + t[1] + '</button>'
         ).join('') + '</div>';
     }
@@ -948,6 +976,7 @@ function createApp(root, options) {
         if (view === 'invoices') return viewInvoices();
         if (view === 'reports') return viewReports();
         if (view === 'search') return viewSearch();
+        if (view === 'team') return viewTeam();
         if (view === 'backup') return viewBackup();
         return viewDash();
     }
@@ -982,46 +1011,79 @@ function createApp(root, options) {
             + '</div>';
     }
 
+    function monthKey(iso) { return String(iso || '').slice(0, 7); }
+
+    function lastMonths(n) {
+        const out = [];
+        let ym = todayISO().slice(0, 7);
+        for (let i = 0; i < n; i += 1) { out.unshift(ym); ym = shiftMonth(ym, -1); }
+        return out;
+    }
+
+    function collectionSeries() {
+        const months = lastMonths(6);
+        const by = {};
+        months.forEach((m) => { by[m] = 0; });
+        db.payments.forEach((p) => { const m = monthKey(p.date); if (m in by) by[m] += num(p.amount); });
+        return months.map((m) => ({ label: MONTHS[Number(String(m).slice(5, 7)) - 1] || '', value: by[m] }));
+    }
+
     function viewDash() {
         const t = totals();
         const openCount = db.cases.filter((c) => c.status !== 'مغلقة' && c.status !== 'محكومة').length;
         const up = upcomingSessions();
         const week = up.filter((s) => { const d = diffDays(s.date); return d !== null && d <= 7; }).length;
         const dueList = db.cases.map((c) => ({ c: c, r: remainingOf(c) })).filter((x) => x.r > 0.5).sort((a, b) => b.r - a.r).slice(0, 5);
+        const openT = tasksSorted().filter((x) => !x.done);
+        const lateT = openT.filter((x) => { const d = diffDays(x.dueAt); return d !== null && d < 0; }).length;
+        const series = collectionSeries();
+        const maxV = Math.max.apply(null, series.map((x) => x.value).concat([1]));
+        const thisMonth = series.length ? series[series.length - 1].value : 0;
+        const prevMonth = series.length > 1 ? series[series.length - 2].value : 0;
+        const delta = prevMonth > 0 ? Math.round(((thisMonth - prevMonth) / prevMonth) * 100) : null;
 
-        let html = '<div class="law-kpis">'
-            + kpi('قضايا مفتوحة', String(openCount), db.cases.length + ' قضية في الملف')
-            + kpi('جلسات خلال 7 أيام', String(week), up.length + ' جلسة جاية')
-            + kpi('متبقي على الموكلين', money(t.due), 'من ' + money(t.fee), t.due > 0 ? 'red' : '')
-            + kpi('إجمالي المحصل', money(t.paid), db.payments.length + ' دفعة', 'teal')
-            + '</div>';
+        let html = '<div class="law-hero">'
+            + '<div class="law-hero-top"><span class="law-hero-date">' + esc(fmtDate(todayISO())) + '</span>'
+            + (auth && auth.officeName ? '<span class="law-hero-role">' + esc(auth.officeName) + '</span>' : '') + '</div>'
+            + '<div class="law-hero-value">' + esc(money(t.paid)) + '</div>'
+            + '<div class="law-hero-sub">إجمالي المحصل · من أتعاب ' + esc(money(t.fee)) + ' · متبقي ' + esc(money(t.due)) + '</div>'
+            + '<div class="law-hero-stats">'
+            + '<div><span>محصل الشهر ده</span><b>' + esc(money(thisMonth)) + '</b>'
+            + (delta === null ? '' : '<i class="' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '▲ ' : '▼ ') + Math.abs(delta) + '%</i>') + '</div>'
+            + '<div><span>قضايا مفتوحة</span><b>' + openCount + '</b></div>'
+            + '<div><span>جلسات ٧ أيام</span><b>' + week + '</b></div>'
+            + '<div><span>مهام متأخرة</span><b class="' + (lateT ? 'red' : '') + '">' + lateT + '</b></div>'
+            + '</div></div>';
 
         if (!db.cases.length && !db.clients.length) {
-            html += '<div class="law-empty">لسه مفيش بيانات. ابدأ بإضافة موكل أو قضية، وكل حاجة هتتظبط لوحدها.'
-                + '<div class="law-actions law-actions--end">' + btn('ضيف موكل', 'new', { kind: 'client' }, 'law-btn--primary') + btn('ضيف قضية', 'new', { kind: 'case' }) + '</div></div>';
+            html += '<div class="law-panel"><div class="law-empty">لسه مفيش بيانات. ابدأ بإضافة موكل أو قضية، وكل حاجة هتتظبط لوحدها.'
+                + '<div class="law-actions law-actions--end">' + btn('ضيف موكل', 'new', { kind: 'client' }, 'law-btn--primary') + btn('ضيف قضية', 'new', { kind: 'case' }) + '</div></div></div>';
             return html;
         }
 
-        html += '<div class="law-section"><div class="law-head"><h2>أقرب جلسات</h2>'
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>التحصيل آخر ٦ شهور</h2>'
+            + '<span class="law-head-note">' + esc(money(series.reduce((a, x) => a + x.value, 0))) + '</span></div>'
+            + '<div class="law-chart">' + series.map((x) => '<div class="law-bar-wrap">'
+                + '<div class="law-bar" style="height:' + Math.max(4, Math.round((x.value / maxV) * 100)) + '%"></div>'
+                + '<span>' + esc(x.label) + '</span></div>').join('') + '</div></div>';
+
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>أقرب جلسات</h2>'
             + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="sessions">كل الجلسات</button></div>';
         html += up.length
-            ? up.slice(0, 5).map((s) => sessionRow(s, false)).join('')
-            : '<div class="law-empty">مفيش جلسات مسجلة جاية. ضيف جلسة وانا أنبهك قبلها.</div>';
+            ? up.slice(0, 5).map((x) => sessionRow(x, false)).join('')
+            : '<div class="law-empty">مفيش جلسات مسجلة جاية.</div>';
         html += '</div>';
 
-        const openT = tasksSorted().filter((t) => !t.done);
-        const lateT = openT.filter((t) => { const d = diffDays(t.dueAt); return d !== null && d < 0; }).length;
         if (openT.length) {
-            html += '<div class="law-section"><div class="law-head"><h2>مهام وتذكيرات</h2>'
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>مهام وتذكيرات</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="tasks">كل المهام</button></div>';
-            if (lateT) html += '<div class="law-meta" style="margin-bottom:6px">' + badge(lateT + ' مهمة فات ميعادها', 'law-badge--late') + '</div>';
-            html += openT.slice(0, 4).map((t) => '<div class="law-row"><div class="law-when">' + dueBadge(t.dueAt) + '</div>'
-                + '<div class="law-row-main"><div class="law-name">' + esc(t.title || '') + '</div>'
-                + '<div class="law-meta">' + esc(caseById(t.caseId) ? caseLabel(caseById(t.caseId)) : 'بدون قضية') + '</div></div></div>').join('');
+            html += openT.slice(0, 4).map((x) => '<div class="law-row"><div class="law-when">' + dueBadge(x.dueAt) + '</div>'
+                + '<div class="law-row-main"><div class="law-name">' + esc(x.title || '') + '</div>'
+                + '<div class="law-meta">' + esc(caseById(x.caseId) ? caseLabel(caseById(x.caseId)) : 'بدون قضية') + '</div></div></div>').join('');
             html += '</div>';
         }
 
-        html += '<div class="law-section"><div class="law-head"><h2>أتعاب لسه متحصلة</h2>'
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>أتعاب لسه متحصلة</h2>'
             + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="fees">الأتعاب</button></div>';
         html += dueList.length
             ? dueList.map((x) => '<div class="law-row"><div class="law-row-main">'
@@ -1032,6 +1094,39 @@ function createApp(root, options) {
         html += '</div>';
         return html;
     }
+
+    /* ---- team ---- */
+    function viewTeam() {
+        if (!auth) return '<div class="law-empty">إدارة الحسابات متاحة في النسخة المستضافة بس.</div>';
+        if (auth.role !== 'admin') return '<div class="law-empty">حسابات المكتب بيديرها مدير المكتب بس.</div>';
+        const members = (auth.members && auth.members()) || [];
+        let html = '<div class="law-head"><h2>حسابات المكتب</h2><span class="law-head-note">' + members.length + ' حساب</span></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>ضيف حساب موظف</h2></div>'
+            + '<form class="law-form" data-form="member"><div class="law-grid">'
+            + field('full_name', 'اسم الموظف', '', { wide: true, placeholder: 'مثال: سارة أحمد' })
+            + field('phone', 'رقم الموبايل', '', { required: true, inputmode: 'numeric', dir: 'ltr', placeholder: '01012345678' })
+            + field('password', 'كلمة السر', '', { required: true, placeholder: '٦ حروف على الأقل' })
+            + '</div><div class="law-actions">' + btn('ضيف الحساب', 'member-create', {}, 'law-btn--primary') + '</div></form>'
+            + '<div class="law-hint" style="margin-top:8px">الموظف بيدخل برقم موبايله وكلمة السر. انت بس اللي تقدر تضيف حساب أو توقف حساب.</div></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>الحسابات</h2></div>';
+        html += members.length ? members.map((m) => {
+            const isMe = auth.userId && m.user_id === auth.userId;
+            return '<div class="law-row"><div class="law-row-main">'
+                + '<div class="law-name">' + esc(m.full_name || m.phone || m.user_id) + (isMe ? ' (انت)' : '') + '</div>'
+                + '<div class="law-meta">' + esc(m.phone || '') + ' · ' + (m.role === 'admin' ? 'مدير المكتب' : 'موظف') + ' · '
+                + (m.active ? badge('شغال', 'law-badge--done') : badge('موقوف', 'law-badge--late')) + '</div>'
+                + '</div><div class="law-row-side">'
+                + (m.role === 'admin' ? '' :
+                    '<input class="law-input law-pw" id="pw-' + esc(m.user_id) + '" type="text" placeholder="كلمة سر جديدة" style="max-width:150px" />'
+                    + btn('تغيير', 'member-reset', { id: m.user_id, phone: m.phone }, 'law-btn--quiet law-btn--sm')
+                    + btn(m.active ? 'إيقاف' : 'تشغيل', 'member-toggle', { id: m.user_id, phone: m.phone, active: m.active ? '1' : '0' }, m.active ? 'law-btn--danger law-btn--sm' : 'law-btn--sm'))
+                + '</div></div>';
+        }).join('') : '<div class="law-empty">مفيش حسابات غيرك.</div>';
+        html += '</div>';
+        return html;
+    }
+
+
 
     /* ---- cases ---- */
     function caseCard(c) {
@@ -2214,6 +2309,33 @@ function createApp(root, options) {
             activeReq = data.id; form = null; render();
         } else if (act === 'save-answer') {
             saveAnswer(data.id);
+        } else if (act === 'member-create') {
+            if (!auth || !auth.createMember) return;
+            const f = el.closest('form[data-form]');
+            const vals = {};
+            new FormData(f).forEach((v, k) => { vals[k] = String(v == null ? '' : v).trim(); });
+            if (!vals.phone || !vals.password) { setFlash('لازم رقم الموبايل وكلمة السر'); return; }
+            setFlash('بضيف الحساب...');
+            auth.createMember({ phone: vals.phone, password: vals.password, full_name: vals.full_name }).then((res) => {
+                if (res && res.error) { setFlash('مقدرتش أضيف الحساب: ' + res.error); return; }
+                setFlash('اتضاف الحساب');
+                if (auth.refresh) auth.refresh().then(render);
+            });
+        } else if (act === 'member-reset') {
+            if (!auth || !auth.resetMember) return;
+            const box = root.querySelector('#pw-' + data.id);
+            const pw = box ? String(box.value || '').trim() : '';
+            if (pw.length < 6) { setFlash('كلمة السر لازم ٦ حروف على الأقل'); return; }
+            auth.resetMember({ phone: data.phone, password: pw }).then((res) => {
+                setFlash(res && res.error ? 'مش حصل: ' + res.error : 'اتغيرت كلمة السر');
+            });
+        } else if (act === 'member-toggle') {
+            if (!auth || !auth.toggleMember) return;
+            const turnOn = data.active !== '1';
+            auth.toggleMember({ phone: data.phone, active: turnOn }).then((res) => {
+                setFlash(res && res.error ? 'مش حصل: ' + res.error : (turnOn ? 'الحساب بقى شغال' : 'الحساب اتوقف'));
+                if (auth.refresh) auth.refresh().then(render);
+            });
         } else if (act === 'task-done') {
             const t = recById(db.tasks, data.id);
             if (t) { t.done = !t.done; t.doneAt = t.done ? new Date().toISOString() : ''; save(); render(); setFlash(t.done ? 'اتعلمت خلصت' : 'رجعت للمهام المفتوحة'); }
@@ -2353,64 +2475,104 @@ function createApp(root, options) {
 (function () {
   var SUPA = 'https://nbskfhrkzdwpcdflkoto.supabase.co';
   var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ic2tmaHJremR3cGNkZmxrb3RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjA1MDYsImV4cCI6MjExMjUzNjUwNn0.NQObX5XRYY0IJLYGGCdazZYPPefOcoWJOd29_v291qg';
-  var SESSION_KEY = 'law.session.v1';
+  var SESSION_KEY = 'law.session.v2';
+  var STAFF_DOMAIN = '@staff.lawoffice.app';
   var root = document.getElementById('root');
   var gate = document.getElementById('law-gate');
   var msg = document.getElementById('law-gate-msg');
-  var app = null, saveTimer = null, initial = null, cur = null;
+  var app = null, saveTimer = null, initial = null, members = [];
 
   function session() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
   function setSession(s) { try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {} }
   function hdrs(tok) { return { apikey: KEY, Authorization: 'Bearer ' + (tok || KEY), 'Content-Type': 'application/json' }; }
   function showGate(text) { gate.style.display = 'block'; document.body.classList.remove('law-signed'); msg.textContent = text || ''; }
   function hideGate() { gate.style.display = 'none'; document.body.classList.add('law-signed'); }
-
-  function signIn(email, password) {
+  function emailFor(login) {
+    var v = String(login || '').trim();
+    if (v.indexOf('@') >= 0) return v;
+    var d = v.replace(/[^0-9]/g, '');
+    return d ? d + STAFF_DOMAIN : v;
+  }
+  function signIn(login, password) {
     return fetch(SUPA + '/auth/v1/token?grant_type=password', {
       method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email, password: password })
-    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.error_description || j.msg || 'الإيميل أو كلمة السر مش صح'); } return j; }); });
+      body: JSON.stringify({ email: emailFor(login), password: password })
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error('الرقم أو كلمة السر مش صح'); } return j; }); });
   }
-  function loadDoc(s) {
-    return fetch(SUPA + '/rest/v1/app_state?user_id=eq.' + s.user.id + '&select=doc', { headers: hdrs(s.access_token) })
-      .then(function (r) { if (!r.ok) throw new Error('load failed'); return r.json(); })
+  function loadMember(s) {
+    return fetch(SUPA + '/rest/v1/office_members?user_id=eq.' + s.user.id + '&select=office_id,role,active,phone,full_name', { headers: hdrs(s.access_token) })
+      .then(function (r) { return r.json(); })
+      .then(function (rows) { return rows && rows.length ? rows[0] : null; });
+  }
+  function loadMembers(s, officeId) {
+    return fetch(SUPA + '/rest/v1/office_members?office_id=eq.' + officeId + '&select=user_id,phone,full_name,role,active,created_at&order=created_at', { headers: hdrs(s.access_token) })
+      .then(function (r) { return r.json(); }).then(function (rows) { members = Array.isArray(rows) ? rows : []; return members; });
+  }
+  function loadDoc(s, officeId) {
+    return fetch(SUPA + '/rest/v1/office_state?office_id=eq.' + officeId + '&select=doc', { headers: hdrs(s.access_token) })
+      .then(function (r) { if (!r.ok) throw new Error('load'); return r.json(); })
       .then(function (rows) { return rows && rows.length ? rows[0].doc : null; });
   }
-  function saveDoc(s, doc) {
-    return fetch(SUPA + '/rest/v1/app_state', {
+  function saveDoc(s, officeId, doc) {
+    return fetch(SUPA + '/rest/v1/office_state', {
       method: 'POST',
       headers: Object.assign(hdrs(s.access_token), { Prefer: 'resolution=merge-duplicates' }),
-      body: JSON.stringify([{ user_id: s.user.id, doc: doc, updated_at: new Date().toISOString() }])
+      body: JSON.stringify([{ office_id: officeId, doc: doc, updated_at: new Date().toISOString() }])
     });
   }
-  function mount(s, doc) {
+  function adminCall(s, payload) {
+    return fetch(SUPA + '/functions/v1/admin-users', {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+  }
+
+  function mount(s, member, doc) {
     initial = doc;
     hideGate();
+    var auth = {
+      role: member.role,
+      userId: s.user.id,
+      phone: member.phone,
+      officeName: (doc && doc.office && doc.office.name) || 'مكتب الأستاذ محمد أشرف',
+      members: function () { return members; },
+      refresh: function () { return loadMembers(s, member.office_id).then(function () { return members; }); },
+      createMember: function (p) { return adminCall(s, { action: 'create', phone: p.phone, password: p.password, full_name: p.full_name }); },
+      resetMember: function (p) { return adminCall(s, { action: 'reset', phone: p.phone, password: p.password }); },
+      toggleMember: function (p) { return adminCall(s, { action: p.active ? 'enable' : 'disable', phone: p.phone }); }
+    };
     app = window.createApp(root, {
       mode: 'standalone',
       canPersist: true,
+      auth: auth,
       load: function () { return initial || {}; },
       save: function (db) {
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(function () { saveDoc(s, db); }, 600);
+        saveTimer = setTimeout(function () { saveDoc(s, member.office_id, db); }, 600);
       }
     });
     window.lawApp = app;
     var q = new URLSearchParams(window.location.search);
     if (q.get('view')) app.go(q.get('view'));
+    if (member.role === 'admin') { loadMembers(s, member.office_id).then(function () { app.render(); }); }
   }
+
   function boot(s) {
-    cur = s;
-    loadDoc(s).then(function (doc) { mount(s, doc); })
-      .catch(function () { showGate('مش قادر أجيب بياناتك دلوقتي. جرّب تحديث الصفحة.'); });
+    loadMember(s).then(function (member) {
+      if (!member) { setSession(null); showGate('الحساب ده مش مربوط بأي مكتب. كلم مدير المكتب.'); return; }
+      if (!member.active) { setSession(null); showGate('الحساب ده متوقف. كلم مدير المكتب.'); return; }
+      loadDoc(s, member.office_id).then(function (doc) { mount(s, member, doc); })
+        .catch(function () { showGate('مش قادر أجيب بيانات المكتب دلوقتي. جرّب تحديث الصفحة.'); });
+    }).catch(function () { showGate('مشكلة في الاتصال. جرّب تاني.'); });
   }
 
   document.getElementById('law-gate-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    var email = document.getElementById('law-gate-email').value.trim();
+    var login = document.getElementById('law-gate-email').value.trim();
     var pass = document.getElementById('law-gate-pass').value;
     msg.textContent = 'بستنى...';
-    signIn(email, pass).then(function (j) { setSession(j); boot(j); })
+    signIn(login, pass).then(function (j) { setSession(j); boot(j); })
       .catch(function (err) { msg.textContent = err.message || 'مشكلة في الدخول'; });
   });
   document.getElementById('law-gate-out').addEventListener('click', function () { setSession(null); window.location.reload(); });
