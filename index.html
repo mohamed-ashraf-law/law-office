@@ -3034,7 +3034,7 @@ function createApp(root, options) {
       officeName: (doc && doc.office && doc.office.name) || 'مكتب الأستاذ محمد أشرف',
       members: function () { return members; },
       refresh: function () { return loadMembers(s, member.office_id).then(function () { return members; }); },
-      createMember: function (p) { return adminCall(s, { action: 'create', phone: p.phone, password: p.password, full_name: p.full_name, job_title: p.job_title }); },
+      createMember: function (p) { return adminCall(s, { action: 'create', phone: p.phone, password: p.password, full_name: p.full_name, job_title: p.job_title, permissions: p.permissions }); },
       resetMember: function (p) { return adminCall(s, { action: 'reset', phone: p.phone, password: p.password }); },
       toggleMember: function (p) { return adminCall(s, { action: p.active ? 'enable' : 'disable', phone: p.phone }); },
       updateMember: function (p) { return adminCall(s, { action: 'update', phone: p.phone, permissions: p.permissions, job_title: p.job_title }); }
