@@ -480,6 +480,30 @@ select.law-input { appearance: none; background-image: none; padding-inline-end:
 .law-delta--down{background:#fbeeec;color:#b3261e}
 .law-delta--flat{background:#f4f1ef;color:#8d8789}
 
+/* nav drawer */
+.law-nav{display:flex;align-items:center;gap:10px;padding:6px 0 10px;border-bottom:1px solid var(--law-rule);margin-bottom:14px;position:sticky;top:0;background:#fff;z-index:20}
+.law-nav-btn{width:42px;height:42px;border:1px solid var(--law-rule);border-radius:12px;background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:0;cursor:pointer;flex:0 0 auto}
+.law-nav-btn span{display:block;width:18px;height:2px;border-radius:2px;background:var(--law-ink)}
+.law-nav-title{font-size:16.5px;font-weight:600}
+.law-drawer{position:fixed;inset:0;z-index:80;pointer-events:none}
+.law-drawer--open{pointer-events:auto}
+.law-drawer-scrim{position:absolute;inset:0;background:rgba(37,31,33,.42);opacity:0;transition:opacity .18s}
+.law-drawer--open .law-drawer-scrim{opacity:1}
+.law-drawer-panel{position:absolute;top:0;right:0;height:100%;width:min(80vw,300px);background:#fff;box-shadow:-8px 0 30px rgba(37,31,33,.18);transform:translateX(100%);transition:transform .2s ease;display:flex;flex-direction:column;padding:16px 14px;overflow:auto}
+.law-drawer--open .law-drawer-panel{transform:translateX(0)}
+.law-drawer-head{font-size:14.5px;font-weight:600;padding-bottom:12px;border-bottom:1px solid var(--law-rule);margin-bottom:10px}
+.law-drawer-list{display:flex;flex-direction:column;gap:2px;flex:1 1 auto}
+.law-drawer-item{display:flex;align-items:center;min-height:46px;border:0;background:transparent;font:inherit;font-size:15px;text-align:right;padding:0 12px;border-radius:11px;color:var(--law-ink);cursor:pointer;width:100%}
+.law-drawer-item.is-on{background:var(--law-sand);font-weight:600}
+.law-drawer-foot{font-size:12px;color:var(--law-ink3);padding-top:10px;border-top:1px solid var(--law-rule);margin-top:8px}
+.law-perms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+@media(min-width:620px){.law-perms{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.law-perm{display:flex;align-items:center;gap:7px;font-size:13px;background:#faf8f7;border:1px solid var(--law-rule);border-radius:10px;padding:8px 10px;cursor:pointer}
+.law-perm input{width:16px;height:16px;accent-color:#3f6f63;margin:0}
+.law-perm-box{margin-top:10px;border-top:1px dashed var(--law-rule);padding-top:8px}
+.law-perm-box summary{font-size:12.5px;color:var(--law-ink2);cursor:pointer;padding:4px 0}
+@media(max-width:640px){.law-top{display:none}}
+
 </style>
 </head>
 <body>
@@ -829,6 +853,7 @@ function createApp(root, options) {
     let reportMonth = todayISO().slice(0, 7);
     let searchAll = '';
     let lastSave = '';
+    let menuOpen = false;
 
     /* ---- state helpers ---- */
     function clock() {
@@ -953,30 +978,77 @@ function createApp(root, options) {
     }
 
     const TABS = [
-        ['dash', 'لوحة التحكم'],
+        ['dash', 'لوحة التحكم', 'dashboard'],
+        ['cases', 'القضايا', 'cases'],
+        ['clients', 'الموكلين', 'clients'],
+        ['sessions', 'الجلسات', 'sessions'],
+        ['fees', 'الأتعاب', 'fees'],
+        ['docs', 'المستندات', 'documents'],
+        ['templates', 'الصياغة', 'templates'],
+        ['assist', 'المساعد', 'assistant'],
+        ['tasks', 'المهام', 'tasks'],
+        ['invoices', 'الفواتير', 'invoices'],
+        ['reports', 'التقارير', 'reports'],
+        ['search', 'بحث', 'search'],
+        ['team', 'الحسابات', 'team'],
+        ['backup', 'نسخة احتياطية', 'backup'],
+    ];
+
+    const PERMS = [
+        ['dashboard', 'لوحة التحكم'],
         ['cases', 'القضايا'],
         ['clients', 'الموكلين'],
         ['sessions', 'الجلسات'],
         ['fees', 'الأتعاب'],
-        ['docs', 'المستندات'],
+        ['documents', 'المستندات'],
         ['templates', 'الصياغة'],
-        ['assist', 'المساعد'],
+        ['assistant', 'المساعد'],
         ['tasks', 'المهام'],
         ['invoices', 'الفواتير'],
         ['reports', 'التقارير'],
         ['search', 'بحث'],
-        ['team', 'الحسابات'],
         ['backup', 'نسخة احتياطية'],
     ];
 
-    function visibleTabs() {
-        return TABS.filter((t) => (t[0] === 'team' ? !!(auth && auth.role === 'admin') : true));
+    function can(section) {
+        if (!auth) { return true; }
+        if (auth.role === 'admin') { return true; }
+        const p = auth.permissions;
+        if (!p || !p.length) { return true; }
+        return p.indexOf(section) >= 0;
     }
 
-    function tabs() {
-        return '<div class="law-tabs" role="tablist">' + visibleTabs().map((t) =>
-            '<button type="button" role="tab" class="law-tab" aria-selected="' + (view === t[0] ? 'true' : 'false') + '" data-act="tab" data-view="' + t[0] + '">' + t[1] + '</button>'
-        ).join('') + '</div>';
+    function visibleTabs() {
+        return TABS.filter((t) => (t[0] === 'team' ? !!(auth && auth.role === 'admin') : can(t[2])));
+    }
+
+    function navBar() {
+        const cur = TABS.filter((t) => t[0] === view)[0];
+        return '<div class="law-nav">'
+            + '<button type="button" class="law-nav-btn" data-act="menu" aria-label="القائمة" aria-expanded="' + (menuOpen ? 'true' : 'false') + '">'
+            + '<span></span><span></span><span></span></button>'
+            + '<div class="law-nav-title">' + esc(cur ? cur[1] : '') + '</div></div>';
+    }
+
+    function drawer() {
+        const who = auth ? (auth.memberName || '') : '';
+        return '<div class="law-drawer' + (menuOpen ? ' law-drawer--open' : '') + '">'
+            + '<div class="law-drawer-scrim" data-act="menu"></div>'
+            + '<div class="law-drawer-panel">'
+            + '<div class="law-drawer-head">' + esc(auth && auth.officeName ? auth.officeName : 'مكتب المحاماة') + '</div>'
+            + '<nav class="law-drawer-list">' + visibleTabs().map((t) =>
+                '<button type="button" class="law-drawer-item' + (view === t[0] ? ' is-on' : '') + '" data-act="tab" data-view="' + t[0] + '">' + esc(t[1]) + '</button>'
+            ).join('') + '</nav>'
+            + (who ? '<div class="law-drawer-foot">' + esc(who) + '</div>' : '')
+            + '</div></div>';
+    }
+
+    function permGrid(selected) {
+        const on = selected && selected.length ? selected : null;
+        return '<div class="law-perms">' + PERMS.map((p) => {
+            const checked = !on || on.indexOf(p[0]) >= 0;
+            return '<label class="law-perm"><input type="checkbox" name="perm" value="' + p[0] + '"' + (checked ? ' checked' : '') + ' /><span>' + esc(p[1]) + '</span></label>';
+        }).join('') + '</div>';
     }
 
     function paintFlash() {
@@ -992,11 +1064,17 @@ function createApp(root, options) {
     }
 
     function render() {
+        const allowed = visibleTabs();
+        if (!allowed.some((t) => t[0] === view)) {
+            view = allowed.length ? allowed[0][0] : 'dash';
+            form = null;
+        }
         root.innerHTML = '<div class="law-app' + (mode === 'standalone' ? ' law-app--standalone' : '') + '">'
             + (mode === 'standalone' ? topBar() : '')
             + banner()
-            + tabs()
+            + navBar()
             + '<div class="law-body">' + body() + '</div>'
+            + drawer()
             + '<div class="law-flash" id="law-flash" role="status">' + esc(flash) + '</div>'
             + foot()
             + '</div>';
@@ -1330,7 +1408,10 @@ function createApp(root, options) {
             + field('password', 'كلمة السر', '', { required: true, placeholder: '٦ حروف على الأقل' })
             + field('job_title', 'الوظيفة', 'محامي', { type: 'select', options: optionsOf(JOB_TITLES) })
             + field('job_title_other', 'وظيفة تانية', '', { placeholder: 'اكتبها لو اخترت أخرى' })
-            + '</div><div class="law-actions">' + btn('ضيف الحساب', 'member-create', {}, 'law-btn--primary') + '</div></form>'
+            + '</div>'
+            + '<div class="law-form-title" style="margin-top:12px">الأقسام اللي الحساب يشوفها</div>'
+            + permGrid(null)
+            + '<div class="law-actions">' + btn('ضيف الحساب', 'member-create', {}, 'law-btn--primary') + '</div></form>'
             + '<div class="law-hint" style="margin-top:8px">الموظف بيدخل برقم موبايله وكلمة السر. انت بس اللي تقدر تضيف حساب أو توقف حساب.</div></div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>الحسابات</h2></div>';
         html += members.length ? members.map((m) => {
@@ -1344,7 +1425,11 @@ function createApp(root, options) {
                     '<input class="law-input law-pw" id="pw-' + esc(m.user_id) + '" type="text" placeholder="كلمة سر جديدة" style="max-width:150px" />'
                     + btn('تغيير', 'member-reset', { id: m.user_id, phone: m.phone }, 'law-btn--quiet law-btn--sm')
                     + btn(m.active ? 'إيقاف' : 'تشغيل', 'member-toggle', { id: m.user_id, phone: m.phone, active: m.active ? '1' : '0' }, m.active ? 'law-btn--danger law-btn--sm' : 'law-btn--sm'))
-                + '</div></div>';
+                + '</div>'
+                + (m.role === 'admin' ? '' :
+                    '<details class="law-perm-box"><summary>الأقسام المسموحة</summary>' + permGrid(m.permissions || null)
+                    + '<div class="law-actions">' + btn('حفظ الصلاحيات', 'member-perms', { phone: m.phone }, 'law-btn--sm') + '</div></details>')
+                + '</div>';
         }).join('') : '<div class="law-empty">مفيش حسابات غيرك.</div>';
         html += '</div>';
         return html;
@@ -2495,8 +2580,10 @@ function createApp(root, options) {
             view: el.getAttribute('data-view') || '',
             target: el.getAttribute('data-target') || '',
         };
-        if (act === 'tab') {
-            view = data.view; form = null; pendingDelete = null; wipeAsk = false; render();
+        if (act === 'menu') {
+            menuOpen = !menuOpen; render();
+        } else if (act === 'tab') {
+            view = data.view; form = null; pendingDelete = null; wipeAsk = false; menuOpen = false; render();
         } else if (act === 'docfilter') {
             docFilter = data.view; render();
         } else if (act === 'new') {
@@ -2541,7 +2628,9 @@ function createApp(root, options) {
             if (!vals.phone || !vals.password) { setFlash('لازم رقم الموبايل وكلمة السر'); return; }
             setFlash('بضيف الحساب...');
             const job = vals.job_title === 'أخرى' ? (vals.job_title_other || 'أخرى') : (vals.job_title || '');
-            auth.createMember({ phone: vals.phone, password: vals.password, full_name: vals.full_name, job_title: job }).then((res) => {
+            const perms = [];
+            f.querySelectorAll('input[name="perm"]:checked').forEach((x) => perms.push(x.value));
+            auth.createMember({ phone: vals.phone, password: vals.password, full_name: vals.full_name, job_title: job, permissions: perms }).then((res) => {
                 if (res && res.error) { setFlash('مقدرتش أضيف الحساب: ' + res.error); return; }
                 setFlash('اتضاف الحساب');
                 if (auth.refresh) auth.refresh().then(render);
@@ -2559,6 +2648,16 @@ function createApp(root, options) {
             const turnOn = data.active !== '1';
             auth.toggleMember({ phone: data.phone, active: turnOn }).then((res) => {
                 setFlash(res && res.error ? 'مش حصل: ' + res.error : (turnOn ? 'الحساب بقى شغال' : 'الحساب اتوقف'));
+                if (auth.refresh) auth.refresh().then(render);
+            });
+        } else if (act === 'member-perms') {
+            if (!auth || !auth.updateMember) return;
+            const box = el.closest('.law-perm-box');
+            const perms = [];
+            if (box) box.querySelectorAll('input[name="perm"]:checked').forEach((x) => perms.push(x.value));
+            setFlash('بحفظ الصلاحيات...');
+            auth.updateMember({ phone: data.phone, permissions: perms }).then((res) => {
+                setFlash(res && res.error ? 'مش حصل: ' + res.error : 'الصلاحيات اتحفظت');
                 if (auth.refresh) auth.refresh().then(render);
             });
         } else if (act === 'task-done') {
