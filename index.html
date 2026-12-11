@@ -1562,7 +1562,7 @@ function createApp(root, options) {
         html += nx
             ? '<div class="law-meta">أقرب جلسة: ' + esc(fmtShort(nx.date)) + ' · ' + esc(fmtTime(nx.time) || 'بدون وقت') + ' ' + dueBadge(nx.date) + '</div>'
             : '<div class="law-meta">مفيش جلسة جاية مسجلة</div>';
-        if (feeOf(c) > 0 || paid > 0) {
+        if (can('fees') && (feeOf(c) > 0 || paid > 0)) {
             html += '<div class="law-money">الأتعاب: <b>' + esc(money(feeOf(c))) + '</b> · المدفوع: <b class="law-paid">' + esc(money(paid)) + '</b>'
                 + (Math.abs(due) > 0.5 ? ' · المتبقي: <b class="law-due">' + esc(money(due)) + '</b>' : ' · <b class="law-paid">مسددة بالكامل</b>') + '</div>';
         }
