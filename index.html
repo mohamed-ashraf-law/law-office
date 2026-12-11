@@ -2119,7 +2119,7 @@ function createApp(root, options) {
         const c = caseById(rec.caseId);
         let html = '<div class="law-section" style="margin-top:16px">';
         html += '<div class="law-head"><h2>الطلب الجاهز</h2><span class="law-head-note">' + (c ? esc(caseLabel(c)) : 'بدون قضية') + '</span></div>';
-        html += '<div class="law-meta" style="margin-bottom:10px">١. اضغط «انسخ الطلب». ٢. ابعتهولي على تلجرام. ٣. لما أرد عليك، الصق الرد في الصندوق اللي تحت واضغط «احفظ الرد» — هيتحفظ في ملف القضية.</div>';
+        html += '<div class="law-meta" style="margin-bottom:10px">١. اضغط «انسخ الطلب». ٢. ابعتهولي على تلجرام. ٣. لما أرد عليك، الصق الرد في الصندوق اللي تحت واضغط «احفظ الرد» — ' + (rec.kind === 'book' ? 'هيتحفظ مع طلبات الكتب، وبعدها ضيفه لمكتبتك.' : 'هيتحفظ في ملف القضية.') + '</div>';
         html += '<textarea id="law-req-out" class="law-input law-out" rows="10" readonly>' + esc(rec.requestText) + '</textarea>';
         html += '<div class="law-hint" style="margin:10px 0 0">الطلب ده من غير أسماء ولا أرقام قضايا. شيل أي أسماء أو بيانات شخصية من النص اللي بتلصقه قبل ما تبعته.</div>';
         html += checkField('includeNamesPanel', 'أضف أسماء الأطراف ورقم القضية للطلب', !!rec.includeNames, 'مقفول افتراضياً.', ' data-act="toggle-names" data-id="' + esc(rec.id) + '"');
@@ -2917,7 +2917,7 @@ function createApp(root, options) {
         getData: function () { return db; },
         go: function (next) { view = next; form = null; render(); },
         setTool: function (tool) {
-            assistTool = tool === 'analyze' || tool === 'research' ? tool : 'draft';
+            assistTool = tool === 'analyze' || tool === 'research' || tool === 'sources' ? tool : 'draft';
             const first = tool === 'draft' ? null : db.requests.filter((r) => r.kind === tool)[0];
             activeReq = first ? first.id : null;
             view = 'assist';
