@@ -658,6 +658,7 @@ function emptyDB() {
         sources: [],
         tasks: [],
         invoices: [],
+        library: [],
     };
 }
 
@@ -665,7 +666,7 @@ function normalize(raw) {
     const base = emptyDB();
     if (!raw || typeof raw !== 'object') return base;
     const db = Object.assign(base, raw);
-    ['clients', 'cases', 'sessions', 'payments', 'notes', 'users', 'drafts', 'requests', 'sources', 'tasks', 'invoices'].forEach((k) => {
+    ['clients', 'cases', 'sessions', 'payments', 'notes', 'users', 'drafts', 'requests', 'sources', 'tasks', 'invoices', 'library'].forEach((k) => {
         if (!Array.isArray(db[k])) db[k] = [];
     });
     if (!db.office || typeof db.office !== 'object') db.office = base.office;
@@ -990,6 +991,7 @@ function createApp(root, options) {
         ['invoices', 'الفواتير', 'invoices'],
         ['reports', 'التقارير', 'reports'],
         ['search', 'بحث', 'search'],
+        ['library', 'مصادر البحث والكتب', 'library'],
         ['team', 'الحسابات', 'team'],
         ['backup', 'نسخة احتياطية', 'backup'],
     ];
@@ -1007,6 +1009,7 @@ function createApp(root, options) {
         ['invoices', 'الفواتير'],
         ['reports', 'التقارير'],
         ['search', 'بحث'],
+        ['library', 'مصادر البحث والكتب'],
         ['backup', 'نسخة احتياطية'],
     ];
 
@@ -1093,6 +1096,7 @@ function createApp(root, options) {
         if (view === 'invoices') return viewInvoices();
         if (view === 'reports') return viewReports();
         if (view === 'search') return viewSearch();
+        if (view === 'library') return viewLibrary();
         if (view === 'team') return viewTeam();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -1396,6 +1400,114 @@ function createApp(root, options) {
 
 
     /* ---- team ---- */
+    /* ---- library: sources & books ---- */
+    function bookBody(v) {
+        const who = db.office && db.office.lawyer ? db.office.lawyer : 'محمد أشرف';
+        const lines = [];
+        lines.push('طلب بحث عن كتاب أو مرجع قانوني');
+        lines.push('من: مكتب الأستاذ ' + who);
+        if (v.title) lines.push('الكتاب أو الموضوع: ' + v.title);
+        if (v.author) lines.push('المؤلف: ' + v.author);
+        if (v.text) { lines.push(''); lines.push('تفاصيل إضافية:'); lines.push(v.text); }
+        lines.push('');
+        lines.push('المطلوب: دور على المصدر ده في المصادر المصرية الموثقة — دار الكتب والوثائق القومية، هيئة قصور الثقافة، الجريدة الرسمية، المواقع الرسمية للجهات القضائية، والمكتبات القانونية المعروفة. قولي: الاسم الكامل للمؤلف، الناشر وسنة النشر لو متاح، رابط تقدر أقرأ منه أو أحمّله، وملاحظة قصيرة عن المحتوى وصلاحيته للاستخدام. لو الكتاب مش متاح أو مش موجود، قولي أقرب بديل متاح بنفس الموضوع، ورابطه.');
+        return lines.join('\n');
+    }
+
+    function bookReqForm() {
+        let html = '<div class="law-section">';
+        html += '<div class="law-head"><h2>دوّر على كتاب أو مرجع</h2></div>';
+        html += '<form class="law-form" data-form="bookprep"><div class="law-grid">';
+        html += field('title', 'اسم الكتاب أو الموضوع', '', { required: true, wide: true, placeholder: 'مثال: الوسيط في شرح القانون المدني — السنهوري' });
+        html += field('author', 'المؤلف (اختياري)', '', { placeholder: 'مثال: عبد الرزاق السنهوري' });
+        html += field('text', 'تفاصيل إضافية (اختياري)', '', { type: 'textarea', wide: true, rows: 2, placeholder: 'الجزء أو الطبعة أو الموضوع اللي محتاجه بالظبط' });
+        html += '</div><div class="law-actions">' + btn('جهّز طلب البحث', 'prep-book', {}, 'law-btn--primary') + '</div></form></div>';
+        return html;
+    }
+
+    function libForm() {
+        const rec = form && form.kind === 'library' && form.id ? recById(db.library, form.id) : null;
+        let html = '<form class="law-form" data-form="library" data-id="' + (rec ? esc(rec.id) : '') + '"><div class="law-grid">';
+        html += field('title', 'اسم الكتاب أو المصدر', rec ? rec.title : '', { required: true, wide: true, placeholder: 'مثال: الوسيط في شرح القانون المدني' });
+        html += field('author', 'المؤلف', rec ? rec.author : '', { placeholder: 'مثال: عبد الرزاق السنهوري' });
+        html += field('link', 'رابط للقراءة أو التحميل', rec ? rec.link : '', { type: 'url', dir: 'ltr', placeholder: 'https://example.com' });
+        html += field('note', 'ملاحظة', rec ? rec.note : '', { type: 'textarea', wide: true, rows: 2, placeholder: 'مثال: الجزء الثاني — العقود' });
+        html += '</div><div class="law-actions">' + btn(rec ? 'احفظ التعديل' : 'ضيف للمكتبة', 'save', {}, 'law-btn--primary');
+        if (rec) html += btn('إلغاء', 'cancel', {}, 'law-btn--quiet');
+        html += '</div></form>';
+        return html;
+    }
+
+    function libList() {
+        if (!db.library.length) return '<div class="law-empty">المكتبة فاضية. ضيف أول كتاب أو مرجع.</div>';
+        return db.library.slice().reverse().map((b) => {
+            const url = /^https?:\/\//i.test(String(b.link || '')) ? String(b.link) : '';
+            let html = '<div class="law-row"><div class="law-row-main">'
+                + '<div class="law-name">' + esc(b.title || 'بدون عنوان') + '</div>'
+                + (b.author ? '<div class="law-meta">' + esc(b.author) + '</div>' : '')
+                + (b.note ? '<div class="law-meta">' + esc(b.note) + '</div>' : '')
+                + (url ? '<div class="law-meta"><a href="' + esc(url) + '" target="_blank" rel="noopener">افتح الرابط</a></div>' : '')
+                + '</div><div class="law-row-side">'
+                + btn('تعديل', 'edit', { kind: 'library', id: b.id }, 'law-btn--quiet law-btn--sm')
+                + btn('حذف', 'del', { kind: 'library', id: b.id }, 'law-btn--quiet law-btn--sm')
+                + '</div></div>';
+            if (pendingDelete && pendingDelete.kind === 'library' && pendingDelete.id === b.id) {
+                html += deleteBar('library', b.id, 'هيتشال من المكتبة.');
+            }
+            return html;
+        }).join('');
+    }
+
+    function bookReqList() {
+        const list = reqsOf('book').slice().sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+        if (!list.length) return '';
+        let html = '<div class="law-head" style="margin-top:18px"><h2>طلبات بحث عن كتب</h2><span class="law-head-note">' + list.length + '</span></div>';
+        html += list.map((r) => '<div class="law-row"><div class="law-row-main">'
+            + '<div class="law-name">' + esc(r.title || 'بدون عنوان') + '</div>'
+            + '<div class="law-meta">' + (r.status === 'answered' ? badge('الرد محفوظ', 'law-badge--done') : badge('مستني الرد', 'law-badge--near')) + '</div>'
+            + '</div><div class="law-row-side">' + btn('افتح', 'openreq', { id: r.id }, 'law-btn--quiet law-btn--sm')
+            + btn('نسخ الطلب', 'copytext', { kind: 'request', id: r.id }, 'law-btn--quiet law-btn--sm')
+            + btn('حذف', 'del', { kind: 'request', id: r.id }, 'law-btn--quiet law-btn--sm')
+            + '</div></div>').join('');
+        return html;
+    }
+
+    function prepBookRequest(f) {
+        if (!f) return;
+        const values = {};
+        new FormData(f).forEach((val, key) => { values[key] = String(val == null ? '' : val).trim(); });
+        if (!values.title) { setFlash('اكتب اسم الكتاب أو الموضوع'); return; }
+        const rec = upsert(db.requests, 'req', null, {
+            kind: 'book',
+            caseId: '',
+            title: values.title,
+            inputText: values.text || '',
+            includeNames: false,
+            requestText: bookBody(values),
+            answerText: '',
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        });
+        activeReq = rec.id;
+        save();
+        render();
+        setFlash('الطلب جاهز — انسخه وابعتهولي على تلجرام');
+    }
+
+    function viewLibrary() {
+        let html = '<div class="law-head"><h2>مصادر البحث والكتب</h2><span class="law-head-note">' + db.library.length + ' في المكتبة</span></div>';
+        html += '<div class="law-banner"><div><strong>البحث بيتم عن طريقي، والبرنامج بيجهّز الطلب ويحفظ النتيجة.</strong><br>'
+            + 'مفيش بحث جوه الصفحة. اكتب اسم الكتاب أو الموضوع، والبرنامج بيجهّز طلب جاهز تبعتهولي على تلجرام. لما أرد عليك، الصق الرد هنا، وبعدها ضيف الكتاب أو الرابط لمكتبتك عشان ترجع له في أي وقت.</div></div>';
+        html += bookReqForm();
+        html += reqPanel();
+        html += bookReqList();
+        html += '<div class="law-head" style="margin-top:18px"><h2>مكتبتك</h2><span class="law-head-note">' + db.library.length + '</span></div>';
+        html += libForm();
+        html += libList();
+        return html;
+    }
+
     function viewTeam() {
         if (!auth) return '<div class="law-empty">إدارة الحسابات متاحة في النسخة المستضافة بس.</div>';
         if (auth.role !== 'admin') return '<div class="law-empty">حسابات المكتب بيديرها مدير المكتب بس.</div>';
@@ -1788,6 +1900,7 @@ function createApp(root, options) {
         ['draft', 'مسودة وصياغة'],
         ['analyze', 'تحليل مستندات'],
         ['research', 'بحث قانوني'],
+        ['sources', 'مصادر مصرية موثقة'],
     ];
 
     function recById(list, id) {
@@ -1815,7 +1928,7 @@ function createApp(root, options) {
     function requestBody(kind, v, caseRec, includeNames) {
         const lines = [];
         const who = db.office && db.office.lawyer ? db.office.lawyer : 'محمد أشرف';
-        lines.push(kind === 'analyze' ? 'طلب تحليل مستند' : 'طلب بحث قانوني');
+        lines.push(kind === 'analyze' ? 'طلب تحليل مستند' : (kind === 'sources' ? 'طلب بحث في المصادر المصرية الموثقة' : 'طلب بحث قانوني'));
         lines.push('من: مكتب الأستاذ ' + who);
         if (caseRec) {
             const bits = [];
@@ -1837,9 +1950,11 @@ function createApp(root, options) {
         lines.push(kind === 'analyze' ? 'نص المستند:' : 'السؤال أو الموضوع:');
         lines.push(v.text || '');
         lines.push('');
-        lines.push(kind === 'analyze'
+        lines.push(kind === 'sources'
+            ? 'المطلوب: بحث في المصادر المصرية الموثقة بس — القوانين واللوائح والقرارات الوزارية المنطبقة، وأحكام محكمة النقض والمحكمة الدستورية العليا، والجريدة الرسمية، والمواقع الرسمية للجهات القضائية والتشريعية. لكل نقطة اذكر المصدر بالاسم والرقم والتاريخ (رقم القانون أو المادة، ورقم الطعن والمحكمة والسنة، وعدد الجريدة الرسمية)، ومعاه رابط للمصدر الرسمي لو متاح. لو حاجة مش متأكد منها قول إنها غير مؤكدة، وما تنقلش من مصادر غير رسمية من غير ما توضح إنها ثانوية.'
+            : (kind === 'analyze'
             ? 'المطلوب: حلّل المستند من الناحية القانونية — النقاط اللي في صالح الموكل واللي ضده، أي نقص أو تاريخ أو إجراء مهم، والمخاطر، والخطوة الجاية المقترحة. اذكر المواد القانونية المصرية اللي تستند عليها، ولو محتاج معلومة ناقصة قولها.'
-            : 'المطلوب: بحث في القانون المصري الساري عن الموضوع ده — النصوص والمواد المنطبقة، وأحدث التعديلات، وأي أحكام أو مبادئ قضائية تقدر تأكدها، مع ذكر المصدر (اسم القانون ورقم المادة، ورقم القضية والمحكمة والسنة لو حكم) وتاريخ كل مصدر، وتوضيح أي خلاف في الآراء.');
+            : 'المطلوب: بحث في القانون المصري الساري عن الموضوع ده — النصوص والمواد المنطبقة، وأحدث التعديلات، وأي أحكام أو مبادئ قضائية تقدر تأكدها، مع ذكر المصدر (اسم القانون ورقم المادة، ورقم القضية والمحكمة والسنة لو حكم) وتاريخ كل مصدر، وتوضيح أي خلاف في الآراء.'));
         return lines.join('\n');
     }
 
@@ -1857,10 +1972,11 @@ function createApp(root, options) {
             return html;
         }
 
-        const kind = assistTool === 'analyze' ? 'analyze' : 'research';
+        const kind = assistTool === 'analyze' ? 'analyze' : (assistTool === 'sources' ? 'sources' : 'research');
+        const listTitle = kind === 'analyze' ? 'التحليلات المحفوظة' : (kind === 'sources' ? 'أبحاث المصادر المحفوظة' : 'الأبحاث المحفوظة');
         html += reqForm(kind);
         html += reqPanel();
-        html += '<div class="law-head" style="margin-top:18px"><h2>' + (kind === 'analyze' ? 'التحليلات المحفوظة' : 'الأبحاث المحفوظة') + '</h2><span class="law-head-note">' + reqsOf(kind).length + '</span></div>';
+        html += '<div class="law-head" style="margin-top:18px"><h2>' + listTitle + '</h2><span class="law-head-note">' + reqsOf(kind).length + '</span></div>';
         html += reqList(kind);
         if (kind === 'research') {
             html += '<div class="law-head" style="margin-top:18px"><h2>مكتبة المصادر</h2><span class="law-head-note">' + db.sources.length + '</span></div>';
@@ -1943,16 +2059,21 @@ function createApp(root, options) {
 
     function reqForm(kind) {
         const isA = kind === 'analyze';
+        const isS = kind === 'sources';
+        const formTitle = isA ? 'تحليل مستند' : (isS ? 'بحث في المصادر المصرية الموثقة' : 'بحث قانوني');
         let html = '<div class="law-section">';
-        html += '<div class="law-head"><h2>' + (isA ? 'تحليل مستند' : 'بحث قانوني') + '</h2></div>';
+        html += '<div class="law-head"><h2>' + formTitle + '</h2></div>';
+        if (isS) {
+            html += '<div class="law-hint" style="margin-bottom:10px">الطلب بيطلب مني مصادر مصرية موثقة بس: قوانين ولوائح، أحكام النقض والدستورية، الجريدة الرسمية، والمواقع الرسمية — مع المصدر والرابط لكل نقطة. البحث نفسه بيتم عن طريقي، والبرنامج بيجهّز الطلب ويحفظ الرد.</div>';
+        }
         html += '<form class="law-form" data-form="reqprep" data-id="' + kind + '"><div class="law-grid">';
         html += field('caseId', 'القضية (اختياري)', '', { type: 'select', options: caseOptions('بدون قضية'), wide: true });
-        html += field('title', isA ? 'اسم المستند' : 'موضوع البحث', '', {
+        html += field('title', isA ? 'اسم المستند' : (isS ? 'المسألة أو الموضوع' : 'موضوع البحث'), '', {
             required: true,
             wide: true,
-            placeholder: isA ? 'مثال: عقد إيجار موقّع سنة 2024' : 'مثال: مدة الطعن بالنقض في الأحكام المدنية',
+            placeholder: isA ? 'مثال: عقد إيجار موقّع سنة 2024' : (isS ? 'مثال: مدة الطعن بالنقض ومواعيده بعد آخر تعديل' : 'مثال: مدة الطعن بالنقض في الأحكام المدنية'),
         });
-        html += field('text', isA ? 'الصق نص المستند هنا' : 'اكتب السؤال أو الموضوع بالتفصيل', '', {
+        html += field('text', isA ? 'الصق نص المستند هنا' : (isS ? 'اكتب المسألة بالتفصيل والوقائع المهمة' : 'اكتب السؤال أو الموضوع بالتفصيل'), '', {
             type: 'textarea',
             wide: true,
             rows: isA ? 10 : 5,
@@ -1968,7 +2089,8 @@ function createApp(root, options) {
         if (!f) return;
         const values = {};
         new FormData(f).forEach((val, key) => { values[key] = String(val == null ? '' : val).trim(); });
-        const kind = f.getAttribute('data-id') === 'research' ? 'research' : 'analyze';
+        const rawKind = f.getAttribute('data-id');
+        const kind = (rawKind === 'research' || rawKind === 'sources') ? rawKind : 'analyze';
         if (!values.title) { setFlash('لازم تكتب ' + (kind === 'analyze' ? 'اسم المستند' : 'موضوع البحث')); return; }
         if (!values.text) { setFlash(kind === 'analyze' ? 'لازم تلصق نص المستند' : 'لازم تكتب السؤال'); return; }
         const caseRec = caseById(values.caseId);
@@ -2028,7 +2150,7 @@ function createApp(root, options) {
 
     function reqList(kind) {
         const list = reqsOf(kind).slice().sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
-        if (!list.length) return '<div class="law-empty">' + (kind === 'analyze' ? 'مفيش تحليلات محفوظة بعد.' : 'مفيش أبحاث محفوظة بعد.') + '</div>';
+        if (!list.length) return '<div class="law-empty">' + (kind === 'analyze' ? 'مفيش تحليلات محفوظة بعد.' : (kind === 'sources' ? 'مفيش أبحاث في المصادر محفوظة بعد.' : 'مفيش أبحاث محفوظة بعد.')) + '</div>';
         return list.map((r) => {
             const c = caseById(r.caseId);
             let html = '<div class="law-row"><div class="law-row-main">'
@@ -2454,6 +2576,11 @@ function createApp(root, options) {
             upsert(db.sources, 'source', id, {
                 title: v.title || '', url: v.url || '', caseId: v.caseId || '', note: v.note || '',
             });
+        } else if (kind === 'library') {
+            upsert(db.library, 'library', id, {
+                title: v.title || '', author: v.author || '', link: v.link || '', note: v.note || '',
+                kind: 'book',
+            });
         } else if (kind === 'task') {
             const existing = id ? recById(db.tasks, id) : null;
             upsert(db.tasks, 'task', id, {
@@ -2492,6 +2619,8 @@ function createApp(root, options) {
             db.drafts = db.drafts.filter((d) => d.id !== id);
         } else if (kind === 'source') {
             db.sources = db.sources.filter((s) => s.id !== id);
+        } else if (kind === 'library') {
+            db.library = db.library.filter((b) => b.id !== id);
         } else if (kind === 'request') {
             db.requests = db.requests.filter((r) => r.id !== id);
             if (activeReq === id) activeReq = null;
@@ -2616,6 +2745,8 @@ function createApp(root, options) {
             assistTool = data.view; activeReq = null; form = null; pendingDelete = null; render();
         } else if (act === 'prep') {
             prepRequest(el.closest('form[data-form]'));
+        } else if (act === 'prep-book') {
+            prepBookRequest(el.closest('form[data-form]'));
         } else if (act === 'openreq') {
             activeReq = data.id; form = null; render();
         } else if (act === 'save-answer') {
