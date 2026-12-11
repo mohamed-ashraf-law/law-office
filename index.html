@@ -2708,6 +2708,8 @@ function createApp(root, options) {
             preset: el.getAttribute('data-preset') || '',
             view: el.getAttribute('data-view') || '',
             target: el.getAttribute('data-target') || '',
+            phone: el.getAttribute('data-phone') || '',
+            active: el.getAttribute('data-active') || '',
         };
         if (act === 'menu') {
             menuOpen = !menuOpen; render();
