@@ -2,7 +2,7 @@
    Caches only the app shell (html, manifest, icons) so the app opens offline.
    Never caches API calls, signed document links or anything from another origin. */
 var CACHE = 'law-shell-v1';
-var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+var SHELL = ['./', './index.html', './manifest.webmanifest', './3-icon-192.png', './4-icon-512.png', './5-icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -51,4 +51,33 @@ self.addEventListener('fetch', function (e) {
       });
     })
   );
+});
+
+/* ---- hearing reminders ---- */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
+  var title = d.title || 'جلسة قريبة';
+  var opts = {
+    body: d.body || '',
+    icon: './3-icon-192.png',
+    badge: './3-icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: d.tag || 'law-session',
+    renotify: false,
+    data: { url: d.url || './' }
+  };
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var target = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].url && list[i].url.indexOf(self.registration.scope) === 0 && 'focus' in list[i]) { return list[i].focus(); }
+    }
+    if (clients.openWindow) { return clients.openWindow(target); }
+  }));
 });
