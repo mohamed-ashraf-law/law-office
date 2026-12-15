@@ -4867,9 +4867,128 @@ function createApp(root, options) {
             + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
     }
 
+    let ocrBusy = false;
+    let ocrStatus = '';
+    let ocrText = '';
+    let ocrConf = null;
+
+    function ocrPanel() {
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>اقرأ مستند مصوّر</h2><span class="law-head-note">على جهازك</span></div>'
+            + '<div class="law-hint">اختار صورة مستند (JPG أو PNG). القراءة بتحصل جوه الجهاز، ومفيش أي حاجة بتترفع لأي خدمة. النتيجة نص تراجعه وتنسخه بنفسك — الأبلكيشن مش بيملا بيه أي بيانات لوحده.</div>'
+            + '<div class="law-actions" style="margin:8px 0">'
+            + '<label class="law-btn law-btn--primary law-btn--sm" style="cursor:pointer"><input type="file" id="law-ocr-file" accept="image/*" style="display:none" />اختار صورة</label>'
+            + '</div>'
+            + '<div class="law-meta law-ocr-credits">المحرك: Tesseract.js 5.1.1 و tesseract.js-core 5.1.1 (رخصة Apache-2.0). موديل اللغة العربية: tessdata_fast 4.0.0 من مشروع Tesseract (رخصة Apache-2.0). الملفات مضمّنة في الأبلكيشن ومتحقَّق من بصمتها قبل الاستخدام، ومفيش أي تحميل من الإنترنت وقت القراءة.</div>';
+        if (ocrStatus) { html += '<div class="law-meta">' + esc(ocrStatus) + '</div>'; }
+        if (ocrText) {
+            html += '<textarea id="law-ocr-out" class="law-input law-out" rows="10">' + esc(ocrText) + '</textarea>'
+                + '<div class="law-actions" style="margin:8px 0">' + btn('انسخ النص', 'copy', { target: '#law-ocr-out' }, 'law-btn--quiet law-btn--sm') + '</div>';
+        }
+        html += '</div>';
+        return html;
+    }
+
+    // Pinned OCR language model: tessdata_fast 4.0.0 (Apache-2.0), carried as base64 text.
+    var OCR_MODEL_SHA = 'e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729';
+    var OCR_MODEL_BYTES = 1432056;
+    var OCR_CACHE_PATH = './ocr-lang-v1';
+    var OCR_LANG_URL = './ocr-lang-ara.js';
+    function ocrSha256(bytes) {
+        return crypto.subtle.digest('SHA-256', bytes).then(function (d) {
+            var a = new Uint8Array(d), out = '';
+            for (var i = 0; i < a.length; i++) { out += ('0' + a[i].toString(16)).slice(-2); }
+            return out;
+        });
+    }
+    function ocrB64ToBytes(b64) {
+        var bin = atob(b64), n = bin.length, out = new Uint8Array(n);
+        for (var i = 0; i < n; i++) { out[i] = bin.charCodeAt(i); }
+        return out;
+    }
+    function ocrIdb(fn) {
+        return new Promise(function (res, rej) {
+            var req = indexedDB.open('keyval-store', 1);
+            req.onupgradeneeded = function () { try { req.result.createObjectStore('keyval'); } catch (e) {} };
+            req.onsuccess = function () { var db = req.result; try { fn(db).then(res, rej); } catch (e) { rej(e); } };
+            req.onerror = function () { rej(req.error); };
+        });
+    }
+    function ocrSeedModel(bytes) {
+        var key = OCR_CACHE_PATH + '/ara.traineddata';
+        return ocrIdb(function (db) {
+            return new Promise(function (res, rej) {
+                var tx = db.transaction('keyval', 'readwrite');
+                var st = tx.objectStore('keyval');
+                st.put(bytes, key);
+                try { st.delete('./ara.traineddata'); } catch (e) {}
+                tx.oncomplete = function () { res(key); };
+                tx.onerror = function () { rej(tx.error); };
+            });
+        });
+    }
+    function loadOcrModel() {
+        return new Promise(function (resolve, reject) {
+            if (window.__ARA_MODEL_B64) { resolve(window.__ARA_MODEL_B64); return; }
+            var el = document.createElement('script');
+            el.src = OCR_LANG_URL;
+            el.onload = function () { window.__ARA_MODEL_B64 ? resolve(window.__ARA_MODEL_B64) : reject(new Error('ملف اللغة مش سليم')); };
+            el.onerror = function () { reject(new Error('ملف اللغة مش موجود')); };
+            document.head.appendChild(el);
+        }).then(function (b64) {
+            var bytes = ocrB64ToBytes(String(b64));
+            if (bytes.length !== OCR_MODEL_BYTES) { throw new Error('حجم ملف اللغة مش مطابق'); }
+            return ocrSha256(bytes).then(function (h) {
+                if (h !== OCR_MODEL_SHA) { throw new Error('بصمة ملف اللغة مش مطابقة'); }
+                return ocrSeedModel(bytes);
+            });
+        });
+    }
+
+    function loadOcrLib() {
+        return new Promise((resolve, reject) => {
+            if (window.Tesseract) { resolve(window.Tesseract); return; }
+            const el = document.createElement('script');
+            el.src = 'ocr-tesseract.min.js';
+            el.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('مكتبة القراءة ما اتحملتش')));
+            el.onerror = () => reject(new Error('مكتبة القراءة مش موجودة'));
+            document.head.appendChild(el);
+        });
+    }
+
+    function runOcr(file) {
+        if (!file || ocrBusy) { return; }
+        ocrBusy = true; ocrText = ''; ocrConf = null;
+        ocrStatus = 'بقرأ الصورة... أول مرة بتاخد وقت أطول لأن المحرك بيتحمّل.';
+        render();
+        file.arrayBuffer().then((buf) => Promise.all([loadOcrLib(), loadOcrModel()]).then((r) => {
+            const T = r[0];
+            return T.createWorker('ara', 1, {
+                workerPath: '2-ocr-worker.min.js',
+                corePath: './',
+                langPath: './no-lang-fetch',
+                cachePath: OCR_CACHE_PATH,
+                workerBlobURL: false,
+                gzip: false,
+            });
+        }).then((worker) => worker.recognize(new Uint8Array(buf)).then((res) => {
+            ocrText = String((res && res.data && res.data.text) || '').trim();
+            ocrConf = Math.round((res && res.data && res.data.confidence) || 0);
+            ocrStatus = ocrText
+                ? 'خلصت — الثقة ' + ocrConf + '٪. راجع النص وصحّحه قبل أي استخدام.'
+                : 'مفيش نص اتقرأ من الصورة. جرّب صورة أوضح أو أوضح تفاصيلها.';
+            return worker.terminate();
+        }))).catch((e) => {
+            ocrStatus = 'القراءة ما تمتش: ' + (e && e.message ? e.message : 'خطأ غير معروف');
+        }).then(() => {
+            ocrBusy = false;
+            render();
+        });
+    }
+
     function viewDocs() {
         let html = '<div class="law-head"><h2>المستندات والملاحظات</h2>' + btn('ضيف', 'new', { kind: 'note' }, 'law-btn--primary law-btn--sm') + '</div>';
         if (form && form.kind === 'note') html += noteForm();
+        if (can('documents')) html += ocrPanel();
         if (canUploadDocs()) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>ارفع مستند</h2><span class="law-head-note">صور أو PDF لحد ' + MAX_DOC_MB + ' ميجا</span></div>'
                 + '<div class="law-grid">'
@@ -7499,6 +7618,7 @@ function createApp(root, options) {
         if (t.id === 'law-log-from') { logFrom = t.value; render(); return; }
         if (t.id === 'law-log-to') { logTo = t.value; render(); return; }
         if (t.id === 'law-doc-file' && t.files && t.files[0]) { uploadDocFile(t.files[0]); return; }
+        if (t.id === 'law-ocr-file' && t.files && t.files[0]) { runOcr(t.files[0]); return; }
         if (t.id === 'law-file' && t.files && t.files[0]) {
             const reader = new FileReader();
             reader.onload = () => {
@@ -8213,3 +8333,4 @@ function createApp(root, options) {
 </script>
 </body>
 </html>
+
