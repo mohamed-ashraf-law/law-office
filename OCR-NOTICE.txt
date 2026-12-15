@@ -233,3 +233,16 @@ Law office app — notices for the OCR feature
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+6) بصمات النسخ المشحونة فعليًا (as served) — تختلف عن الأصل فقط بعلامة سطر جديدة يضيفها محرر GitHub
+   هذه هي البصمات التي يجب مقارنتها مع الملفات المنشورة على الموقع:
+
+   ocr-tesseract.min.js                     9d8f096b31da17e778b49fbf7ae271eb02ad80f318b77253f837b33e9b80f8bd
+   2-ocr-worker.min.js                      c391e364161633ab97e53291c285f58db7fb0875bdbe16146afdebba0a3d9ad2
+   tesseract-core-simd-lstm.wasm.js         75d071503e6186b19491a70a69469562f02312daa796e7027cd4833940be6797
+   ocr-lang-ara.js                          1ae681048b58dbcd52c2947878d86263e487c84d0e3fe627cab066b2deaaeea2
+   OCR-NOTICE.txt                           28af88257763c08298f890a36416005262912520c5da7d1760322466cdb2b6b4
+
+   ملاحظة: ملف ocr-lang-ara.js يحتوي الموديل بترميز base64. التحقق الصحيح يتم بفك الترميز ثم حساب بصمة البايتات:
+   1,432,056 بايت = e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729 (مطابق لـ tessdata_fast 4.0.0).
+   أي سطر جديد في نهاية الملف النصي لا يؤثر على البايتات بعد فك الترميز، ولهذا يتحقق الأبلكيشن من البصمة بعد الفك لا قبلها.
