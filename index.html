@@ -9063,6 +9063,12 @@ textarea.law-input{height:auto; padding:8px 10px}
 .law-perm-grid > *{min-width:0}
 
 .d2-side{box-sizing:border-box}
+/* fixes: tiles, table cell, footer */
+.law-body .law-tiles{display:none !important}
+.d2-table td{overflow:hidden}
+.d2-table td small{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; direction:rtl}
+.law-foot{padding:10px 14px 8px; font-size:11px; line-height:1.6; color:#8494a0; margin-bottom:84px}
+@media (min-width:900px){ .law-foot{margin-bottom:8px} }
 
 </style>
 <script id="law-skin-js">
@@ -9262,7 +9268,21 @@ textarea.law-input{height:auto; padding:8px 10px}
     try { t.click(); } finally { if (t.parentNode) { t.parentNode.removeChild(t); } }
   }
 
+  var chromeBuilt = false;
+  function updateActive(items) {
+    var onView = '';
+    items.forEach(function (it) { if (it.on) { onView = it.view; } });
+    Array.prototype.forEach.call(document.querySelectorAll('.d2-bottom button[data-skin-view]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-skin-view') === onView);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.d2-side button.item[data-skin-view]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-skin-view') === onView);
+    });
+  }
+
   function buildChrome(items) {
+    if (chromeBuilt) { updateActive(items); return; }
+    chromeBuilt = true;
     var old = document.querySelectorAll('.d2-side,.d2-bottom,.d2-fab,.d2-sheet');
     Array.prototype.forEach.call(old, function (n) { if (n.parentNode) { n.parentNode.removeChild(n); } });
 
@@ -9323,7 +9343,7 @@ textarea.law-input{height:auto; padding:8px 10px}
     side.innerHTML = sh;
     document.body.appendChild(side);
 
-    /* wiring */
+    /* wiring (once) */
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
@@ -9396,7 +9416,7 @@ textarea.law-input{height:auto; padding:8px 10px}
   }
 
   var t = null;
-  function queue() { if (t) { return; } t = setTimeout(function () { t = null; enhance(); }, 40); }
+  function queue() { if (t) { return; } t = setTimeout(function () { t = null; enhance(); }, 60); }
 
   function start() {
     root = document.getElementById('root');
