@@ -9010,6 +9010,47 @@ textarea.law-input{height:auto; padding:8px 10px}
 @media (max-width:899px){ .law-app{padding-bottom:150px} }
 .d2-table td{vertical-align:top}
 .d2-table td small{margin-top:3px; line-height:1.35}
+/* ===== stage 2: inner screens ===== */
+.law-head{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 10px; border-bottom:1px solid #eef2f5; margin:0 0 12px}
+.law-head h2{font-size:16px; font-weight:700; letter-spacing:-.01em}
+.law-head-note{font-size:11.5px; color:#8494a0; font-weight:500}
+.law-panel,.law-section{background:#fff; border:1px solid #dfe5ea; border-radius:12px; box-shadow:0 1px 2px rgba(15,34,51,.04); padding:0 0 10px; margin:0 0 12px; overflow:hidden}
+.law-panel > .law-panel-head, .law-section > .law-panel-head{padding:11px 13px; background:#f8fafb; border-bottom:1px solid #eef2f5; margin:0 0 8px; display:flex; align-items:center; justify-content:space-between; gap:8px}
+.law-panel-head h2{font-size:13.5px; font-weight:700}
+.law-panel > .law-meta, .law-section > .law-meta{padding:0 13px}
+.law-panel > .law-grid, .law-section > .law-grid{padding:0 13px}
+.law-panel > .law-actions, .law-section > .law-actions{padding:8px 13px 0}
+.law-card{padding:0; border:1px solid #dfe5ea; border-radius:12px; background:#fff; box-shadow:0 1px 2px rgba(15,34,51,.04); margin:0 0 10px; overflow:hidden}
+.law-card-head{padding:11px 13px; background:#f8fafb; border-bottom:1px solid #eef2f5}
+.law-title-line{justify-content:space-between; gap:8px; align-items:center}
+.law-title-line .law-name{font-size:13.5px; font-weight:700}
+.law-card > .law-meta{padding:6px 13px 0; font-size:11.5px; color:#8494a0}
+.law-card > .law-meta + .law-meta{padding-top:3px}
+.law-card > .law-money{padding:8px 13px 0}
+.law-card > .law-act-grid{padding:10px 13px 12px; grid-template-columns:1fr 1fr; gap:7px}
+.law-card .law-panel, .law-card .law-section{margin:10px 13px; box-shadow:none; border:1px solid #eef2f5; background:#fbfcfd}
+.law-card .law-empty, .law-card .law-hint{margin:8px 13px}
+.law-act-grid .law-btn{min-height:34px; font-size:11.5px; font-weight:600}
+.law-row{padding:11px 13px; border-bottom:1px solid #f1f4f6}
+.law-row .law-name{font-size:13px; font-weight:600}
+.law-money{font-variant-numeric:tabular-nums; text-align:right}
+.law-empty{border:1px dashed #dfe5ea; background:#fbfcfd; border-radius:10px; padding:14px; text-align:center; color:#8494a0; font-size:12px; margin:8px 13px}
+.law-cards{display:grid; gap:10px; padding:0 12px}
+.law-card > *{min-width:0; max-width:100%}
+.law-card > .law-act-grid{grid-template-columns:repeat(2, minmax(0,1fr))}
+.law-act-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:7px}
+.law-card .law-panel, .law-card .law-section{min-width:0}
+.law-head-note{background:#eef1f4; color:#55636f; border-radius:20px; padding:1px 8px; font-size:11px; font-weight:600; line-height:1.6; white-space:nowrap}
+.law-actions{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.law-actions .law-btn{flex:0 0 auto}
+.law-panel > .law-actions, .law-section > .law-actions{justify-content:flex-start}
+.law-card .law-actions .law-btn{flex:0 0 auto}
+.law-card .law-actions{display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-start}
+.law-head-note{padding:1px 9px}
+.law-field input, .law-field select, .law-field textarea, .law-input{box-sizing:border-box}
+.law-panel-head{flex-wrap:wrap; row-gap:2px}
+.law-panel-head .law-head-note{background:transparent; padding:0; color:#8494a0; font-size:10.5px; font-weight:500; border-radius:0}
+.law-panel-head h2{white-space:nowrap}
 
 </style>
 <script id="law-skin-js">
