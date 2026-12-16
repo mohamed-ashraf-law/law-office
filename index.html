@@ -8221,6 +8221,18 @@ function createApp(root, options) {
   function saveDoc(s, doc) {
     return officeApi(s, { action: 'save', doc: doc });
   }
+  function portalRpc(s, name, body) {
+    return fetch(SUPA + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) { throw new Error((j && (j.message || j.error)) || 'portal_rpc'); }
+        return j;
+      });
+    });
+  }
   function adminCall(s, payload) {
     return fetch(SUPA + '/functions/v1/admin-users', {
       method: 'POST',
@@ -8266,14 +8278,14 @@ function createApp(root, options) {
             .then(function (r) { if (!r.ok) { throw new Error('secret_del'); } return true; });
         }
       },
-      portalInvite: function (p) { return rpcCall(s, 'portal_invite', { p_client_id: p.clientId, p_phone: p.phone }).then(function (r) { return r.json(); }); },
-      portalRevoke: function (p) { return rpcCall(s, 'portal_revoke', { p_access_id: p.accessId }).then(function (r) { return r.json(); }); },
-      portalList: function () { return rpcCall(s, 'portal_list', {}).then(function (r) { return r.json(); }); },
-      portalLog: function (p) { return rpcCall(s, 'portal_log_list', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
-      portalAdminCode: function (p) { return rpcCall(s, 'portal_admin_code', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
-      portalRevokeClient: function (p) { return rpcCall(s, 'portal_revoke_client', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
-      portalProviderGet: function () { return rpcCall(s, 'portal_provider_get', {}).then(function (r) { return r.json(); }); },
-      portalProviderSet: function (p) { return rpcCall(s, 'portal_provider_set', { p_provider: p.provider, p_api_key: p.apiKey || '', p_sender_id: p.senderId || '', p_enabled: p.enabled }).then(function (r) { return r.json(); }); },
+      portalInvite: function (p) { return portalRpc(s, 'portal_invite', { p_client_id: p.clientId, p_phone: p.phone }).then(function (r) { return r.json(); }); },
+      portalRevoke: function (p) { return portalRpc(s, 'portal_revoke', { p_access_id: p.accessId }).then(function (r) { return r.json(); }); },
+      portalList: function () { return portalRpc(s, 'portal_list', {}).then(function (r) { return r.json(); }); },
+      portalLog: function (p) { return portalRpc(s, 'portal_log_list', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
+      portalAdminCode: function (p) { return portalRpc(s, 'portal_admin_code', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
+      portalRevokeClient: function (p) { return portalRpc(s, 'portal_revoke_client', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
+      portalProviderGet: function () { return portalRpc(s, 'portal_provider_get', {}).then(function (r) { return r.json(); }); },
+      portalProviderSet: function (p) { return portalRpc(s, 'portal_provider_set', { p_provider: p.provider, p_api_key: p.apiKey || '', p_sender_id: p.senderId || '', p_enabled: p.enabled }).then(function (r) { return r.json(); }); },
       uploadDoc: function (file) {
         var safe = String(file.name || 'file').replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(-80);
         var path = member.office_id + '/quarantine/' + (Date.now().toString(36)) + '-' + Math.random().toString(36).slice(2, 8) + '-' + safe;
