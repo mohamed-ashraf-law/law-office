@@ -1,7 +1,7 @@
 /* Law office app — service worker.
    Caches only the app shell (html, manifest, icons) so the app opens offline.
    Never caches API calls, signed document links or anything from another origin. */
-var CACHE = 'law-shell-v1';
+var CACHE = 'law-shell-v2';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './3-icon-192.png', './4-icon-512.png', './5-icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) { return; }
   if (url.pathname.indexOf(self.registration.scope.replace(self.location.origin, '')) !== 0) { return; }
-  var isShell = /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname);
+  var isShell = req.mode === 'navigate' || /\/$/.test(url.pathname) || /\/index\.html$/.test(url.pathname);
   if (isShell) {
     e.respondWith(
       fetch(req).then(function (res) {
