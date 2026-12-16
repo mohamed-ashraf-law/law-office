@@ -1245,6 +1245,12 @@ function createApp(root, options) {
     let lastSave = '';
     let menuOpen = false;
     let permNotes = {};
+    let portalRows = null;
+    let portalLogFor = '';
+    let portalLogRows = [];
+    let portalLoading = false;
+    let portalCode = null;
+    let portalProv = null;
     let memberDel = '';
     let timelineCase = '';
     let calMode = 'list';
@@ -2835,6 +2841,7 @@ function createApp(root, options) {
             + '<input class="law-input" type="text" data-office="' + key + '" value="' + esc(o[key] || '') + '" placeholder="' + esc(ph) + '"' + dis + ' /></label>';
         let html = '<div class="law-head"><h2>بيانات المكتب</h2><span class="law-head-note">تظهر في الهيدر وفي ترويسة الفواتير والتقارير والصياغة</span></div>';
         html += branchesPanel();
+        html += providerPanel();
         html += '<div class="law-letterhead">' + officeLines().map((l, i) => '<div class="' + (i === 0 ? 'law-lh-name' : 'law-lh-line') + '">' + esc(l) + '</div>').join('') + '</div>';
         html += '<div class="law-panel"><div class="law-grid">'
             + row('name', 'اسم المكتب', 'مكتب الأستاذ …', true)
@@ -3927,6 +3934,23 @@ function createApp(root, options) {
         return '<div class="law-actions" style="margin:10px 0">' + items.map((it) =>
             btn(it.label, 'filter-branch', { id: it.id }, 'law-btn--sm ' + (cur === it.id ? 'law-btn--primary' : 'law-btn--quiet'))).join('') + '</div>';
     }
+    function providerPanel() {
+        if (!isAdminUser()) { return ''; }
+        if (portalProv === null && auth && auth.portalProviderGet) {
+            auth.portalProviderGet().then((r) => { portalProv = r || {}; render(); }).catch(() => { portalProv = {}; });
+        }
+        const st = portalProv || {};
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>إرسال كود البورتال</h2><span class="law-head-note">' + (st.enabled && st.provider ? 'مظبوط على ' + esc(st.provider) : 'من غير مزود — الإرسال يدوي على واتساب') + '</span></div>';
+        html += '<div class="law-hint">لو مفيش مزود، المدير بياخد الكود ويبعته للموكل بنفسه على واتساب. المفتاح بيتخزن على السيرفر بس ومش بيرجع للصفحة.</div>';
+        html += '<div class="law-grid">'
+            + '<label class="law-field"><span>المزود</span><select class="law-input" id="prov-name"><option value=""' + (!st.provider ? ' selected' : '') + '>بدون (يدوي)</option><option value="twilio"' + (st.provider === 'twilio' ? ' selected' : '') + '>Twilio</option><option value="cequens"' + (st.provider === 'cequens' ? ' selected' : '') + '>CEQUENS</option></select></label>'
+            + '<label class="law-field"><span>API key' + (st.has_key ? ' (محفوظ)' : '') + '</span><input class="law-input" id="prov-key" dir="ltr" placeholder="' + (st.has_key ? 'سيبه فاضي عشان يفضل زي ما هو' : 'ACxxx:token أو مفتاح CEQUENS') + '" /></label>'
+            + '<label class="law-field"><span>اسم المرسل / الرقم</span><input class="law-input" id="prov-sender" dir="ltr" value="' + esc(st.sender_id || '') + '" /></label>'
+            + '<label class="law-field"><span>مفعّل</span><select class="law-input" id="prov-on"><option value="0"' + (!st.enabled ? ' selected' : '') + '>لأ</option><option value="1"' + (st.enabled ? ' selected' : '') + '>أيوه</option></select></label>'
+            + '</div><div class="law-actions">' + btn('احفظ إعدادات الإرسال', 'provider-save', {}, 'law-btn--primary law-btn--sm') + '</div></div>';
+        return html;
+    }
+
     function branchesPanel() {
         const list = branchList();
         let html = '<div class="law-panel"><div class="law-panel-head"><h2>الفروع</h2><span class="law-head-note">قايمة الفروع اللي بتختار منها في القضايا والموكلين.</span></div>';
@@ -4072,6 +4096,12 @@ function createApp(root, options) {
         if (meta.length) html += '<div class="law-meta">' + meta.join(' · ') + '</div>';
         if (cl.address) html += '<div class="law-meta">العنوان: ' + esc(cl.address) + '</div>';
         if (cl.notes) html += '<div class="law-meta">' + esc(cl.notes) + '</div>';
+        if (isAdminUser()) {
+            const open = portalOpenFor(cl.id);
+            html += open
+                ? '<div class="law-meta">' + badge('البورتال مفتوح', 'law-badge--done') + ' <bdi dir="ltr">' + esc(open.phone || '') + '</bdi></div>'
+                : '<div class="law-act-grid">' + btn('افتح بورتال', 'portal-invite', { id: cl.id }, 'law-btn--quiet law-btn--sm') + '</div>';
+        }
         const clFee = cases.reduce((a, c) => a + feeOf(c), 0);
         const clPaid = cases.reduce((a, c) => a + paidFor(c.id), 0);
         const clDue = clFee - clPaid;
@@ -4196,6 +4226,7 @@ function createApp(root, options) {
 
     function viewClients() {
         let html = '<div class="law-head"><h2>الموكلين</h2>' + btn('ضيف موكل', 'new', { kind: 'client' }, 'law-btn--primary law-btn--sm') + '</div>';
+        if (isAdminUser()) html += portalPanel();
         html += intakeBlock();
         if (form && form.kind === 'client') html += clientForm();
         if (form && form.kind === 'poa') html += poaForm();
@@ -4332,6 +4363,52 @@ function createApp(root, options) {
         const gone = cl.comms.find((x) => x && x.id === commId);
         cl.comms = cl.comms.filter((x) => !x || x.id !== commId);
         if (gone) { logAdd('delete', 'client', 'اتصال ' + dmy(gone.date) + ' — ' + (cl.name || '')); }
+    }
+
+    function portalOpenFor(clientId) {
+        const rows = Array.isArray(portalRows) ? portalRows : [];
+        return rows.filter((r) => String(r.client_id) === String(clientId) && !r.revoked_at)[0] || null;
+    }
+    function portalPanel() {
+        if (!isAdminUser()) { return ''; }
+        if (portalRows === null && !portalLoading && auth && auth.portalList) {
+            portalLoading = true;
+            auth.portalList().then((r) => { portalRows = Array.isArray(r) ? r : []; portalLoading = false; render(); }).catch(() => { portalRows = []; portalLoading = false; });
+        }
+        const rows = Array.isArray(portalRows) ? portalRows.filter((r) => !r.revoked_at) : [];
+        let html = '';
+        if (portalCode) {
+            const waText = 'أهلًا ' + (portalCode.name || '') + '، كود الدخول لبوابة المكتب: ' + portalCode.code + ' — صالح ١٠ دقايق.';
+            const wa = 'https://wa.me/' + waDigits(portalCode.phone) + '?text=' + encodeURIComponent(waText);
+            html += '<div class="law-panel" style="border-color:#cfe8d9;background:#f3fbf6"><div class="law-panel-head"><h2>كود دخول الموكل</h2><span class="law-head-note">' + esc(portalCode.name || '') + ' · <bdi dir="ltr">' + esc(portalCode.phone || '') + '</bdi></span></div>'
+                + '<div class="law-meta" style="font-size:26px;font-weight:700;letter-spacing:4px;direction:ltr;text-align:center" id="portal-code-val">' + esc(portalCode.code) + '</div>'
+                + '<div class="law-meta">الكود صالح ١٠ دقايق ومستخدمش. ابعته للموكل على واتساب، أو انسخه وابعته بنفسك.</div>'
+                + '<div class="law-act-grid">'
+                + '<a class="law-btn law-btn--primary law-btn--sm" href="' + wa + '" target="_blank" rel="noopener">ابعت الكود للموكل</a>'
+                + btn('انسخ الكود', 'copy', { target: '#portal-code-val' }, 'law-btn--quiet law-btn--sm')
+                + btn('اقفل', 'portal-code-close', {}, 'law-btn--quiet law-btn--sm')
+                + '</div></div>';
+        }
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>بورتال الموكلين</h2><span class="law-head-note">' + (rows.length ? rows.length + ' حساب مفتوح' : 'مفيش حسابات مفتوحة') + '</span></div>';
+        html += '<div class="law-hint">الموكل بيدخل برقم موبايله وكود، ويشوف قضاياه والمستندات اللي معلّم عليها «تظهر للموكل» بس.</div>';
+        if (!rows.length) { html += '<div class="law-empty">افتح بورتال لأي موكل من كارت الموكل.</div>'; }
+        else {
+            html += rows.map((r) => {
+                const cl = clientById(r.client_id) || {};
+                const logOpen = portalLogFor === r.client_id;
+                return '<div class="law-row"><div class="law-row-main">'
+                    + '<div class="law-name">' + esc(cl.name || r.client_id) + '</div>'
+                    + '<div class="law-meta">' + esc(r.phone || '') + (r.granted_at ? ' · اتفتح ' + esc(fmtShort(String(r.granted_at).slice(0, 10))) : '') + '</div>'
+                    + '<div class="law-act-grid">'
+                    + btn(logOpen ? 'اقفل السجل' : 'السجل', 'portal-log', { id: r.client_id }, 'law-btn--quiet law-btn--sm')
+                    + btn('إقفال البورتال', 'portal-revoke', { id: r.id }, 'law-btn--quiet law-btn--sm')
+                    + '</div>'
+                    + (logOpen ? '<div class="law-meta">' + (portalLogRows.length ? portalLogRows.map((l) => esc(fmtShort(String(l.at).slice(0, 10)) + ' · ' + l.action + (l.doc_id ? ' · ' + l.doc_id : '') + (l.ok ? '' : ' · مرفوض'))).join('<br>') : 'مفيش حركة لسه') + '</div>' : '')
+                    + '</div></div>';
+            }).join('');
+        }
+        html += '</div>';
+        return html;
     }
 
     function clientList() {
@@ -7410,6 +7487,10 @@ function createApp(root, options) {
         } else if (act === 'del-no') {
             pendingDelete = null; render();
         } else if (act === 'del-yes') {
+            if (pendingDelete && pendingDelete.kind === 'client' && auth && auth.portalRevokeClient) {
+                auth.portalRevokeClient({ clientId: pendingDelete.id }).catch(() => {});
+                portalRows = null; portalCode = null;
+            }
             if (pendingDelete && pendingDelete.kind === 'poa') { removePoa(pendingDelete.id, pendingDelete.clientId || data.preset || ''); }
             else if (pendingDelete && pendingDelete.kind === 'comm') { removeComm(pendingDelete.id, pendingDelete.clientId || data.preset || ''); }
             else if (pendingDelete && pendingDelete.kind === 'meeting') { removeMeeting(pendingDelete.id, pendingDelete.clientId || data.preset || ''); }
@@ -7675,6 +7756,43 @@ function createApp(root, options) {
                 try { save(); } catch (e) {}
                 if (auth.refresh) auth.refresh().then(render);
             });
+        } else if (act === 'provider-save') {
+            const g = function (id) { const el = root.querySelector('#' + id); return el ? String(el.value || '').trim() : ''; };
+            if (!auth || !auth.portalProviderSet) { return; }
+            auth.portalProviderSet({ provider: g('prov-name'), apiKey: g('prov-key'), senderId: g('prov-sender'), enabled: g('prov-on') === '1' }).then(() => {
+                portalProv = null; render(); setFlash('إعدادات الإرسال اتحفظت'); paintFlash();
+            }).catch(() => { setFlash('مش قادر أحفظ الإعدادات'); paintFlash(); });
+        } else if (act === 'portal-code-close') {
+            portalCode = null; render();
+        } else if (act === 'portal-invite') {
+            const cl = clientById(data.id);
+            if (!cl || !auth || !auth.portalInvite) { setFlash('مش لاقي الموكل'); paintFlash(); return; }
+            if (!String(cl.phone || '').trim()) { setFlash('الموكل مالوش رقم موبايل — ضيفه الأول'); paintFlash(); return; }
+            setFlash('بفتح البورتال...'); paintFlash();
+            auth.portalInvite({ clientId: cl.id, phone: String(cl.phone).trim() }).then((res) => {
+                if (res && res.error) { setFlash('مش حصل: ' + res.error); paintFlash(); return; }
+                portalRows = null;
+                if (auth.portalAdminCode) {
+                    auth.portalAdminCode({ clientId: cl.id }).then((c) => {
+                        if (c && c.code) { portalCode = { clientId: cl.id, code: c.code, phone: c.phone, name: c.client_name }; }
+                        render(); setFlash('البورتال اتفتح — ابعت الكود للموكل من الكارت'); paintFlash();
+                    }).catch(() => { render(); });
+                } else { render(); }
+                setFlash('البورتال اتفتح للموكل — هيدخل بكود على رقمه'); paintFlash();
+            }).catch(() => { setFlash('مش قادر أفتح البورتال'); paintFlash(); });
+        } else if (act === 'portal-revoke') {
+            if (!auth || !auth.portalRevoke) { return; }
+            auth.portalRevoke({ accessId: data.id }).then(() => {
+                portalRows = null; portalLogFor = ''; portalLogRows = [];
+                render(); setFlash('البورتال اتقفل — الوصول بيقف فورًا'); paintFlash();
+            }).catch(() => { setFlash('مش قادر أقفل البورتال'); paintFlash(); });
+        } else if (act === 'portal-log') {
+            if (portalLogFor === data.id) { portalLogFor = ''; portalLogRows = []; render(); return; }
+            portalLogFor = data.id; portalLogRows = [];
+            if (auth && auth.portalLog) {
+                auth.portalLog({ clientId: data.id }).then((rows) => { portalLogRows = Array.isArray(rows) ? rows : []; render(); }).catch(() => {});
+            }
+            render();
         } else if (act === 'doc-approve') {
             const f = (db.files || []).filter((x) => x && x.id === data.id)[0];
             if (!f || !auth || !auth.copyDoc) { setFlash('مش لاقي الملف'); paintFlash(); return; }
@@ -8148,6 +8266,14 @@ function createApp(root, options) {
             .then(function (r) { if (!r.ok) { throw new Error('secret_del'); } return true; });
         }
       },
+      portalInvite: function (p) { return rpcCall(s, 'portal_invite', { p_client_id: p.clientId, p_phone: p.phone }).then(function (r) { return r.json(); }); },
+      portalRevoke: function (p) { return rpcCall(s, 'portal_revoke', { p_access_id: p.accessId }).then(function (r) { return r.json(); }); },
+      portalList: function () { return rpcCall(s, 'portal_list', {}).then(function (r) { return r.json(); }); },
+      portalLog: function (p) { return rpcCall(s, 'portal_log_list', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
+      portalAdminCode: function (p) { return rpcCall(s, 'portal_admin_code', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
+      portalRevokeClient: function (p) { return rpcCall(s, 'portal_revoke_client', { p_client_id: p.clientId }).then(function (r) { return r.json(); }); },
+      portalProviderGet: function () { return rpcCall(s, 'portal_provider_get', {}).then(function (r) { return r.json(); }); },
+      portalProviderSet: function (p) { return rpcCall(s, 'portal_provider_set', { p_provider: p.provider, p_api_key: p.apiKey || '', p_sender_id: p.senderId || '', p_enabled: p.enabled }).then(function (r) { return r.json(); }); },
       uploadDoc: function (file) {
         var safe = String(file.name || 'file').replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(-80);
         var path = member.office_id + '/quarantine/' + (Date.now().toString(36)) + '-' + Math.random().toString(36).slice(2, 8) + '-' + safe;
