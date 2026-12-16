@@ -4795,6 +4795,7 @@ function createApp(root, options) {
             + (isAdminUser() && lawyerList().length ? lawyerSelect('lawyerId', s.lawyerId) : '')
             + field('purpose', 'الغرض', s.purpose || 'مرافعة', { type: 'select', options: optionsOf(PURPOSES) })
             + field('notes', 'ملاحظات', s.notes, { type: 'textarea', wide: true, rows: 2 })
+            + field('result', 'القرار أو اللي حصل في الجلسة', s.result, { type: 'textarea', wide: true, rows: 4, placeholder: 'لو الجلسة حصل فيها قرار أو حكم، اكتبه هنا. تقدر تكمله بعدين من «سجّل نتيجة الجلسة».' })
             + '</div>'
             + '<div class="law-form-foot">' + btn('حفظ', 'save', {}, 'law-btn--primary')
             + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
@@ -7056,6 +7057,7 @@ function createApp(root, options) {
             upsert(db.sessions, 'session', id, {
                 caseId: v.caseId || '', date: v.date || '', time: v.time || '', court: v.court || '',
                 purpose: v.purpose || '', notes: v.notes || '', lawyerId: v.lawyerId || '',
+                result: v.result || '',
             });
         } else if (kind === 'payment') {
             upsert(db.payments, 'payment', id, {
