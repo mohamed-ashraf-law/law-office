@@ -1250,6 +1250,7 @@ function createApp(root, options) {
     let portalLogRows = [];
     let portalLoading = false;
     let portalCode = null;
+    let portalConfirm = null;
     let portalProv = null;
     let memberDel = '';
     let timelineCase = '';
@@ -4098,9 +4099,20 @@ function createApp(root, options) {
         if (cl.notes) html += '<div class="law-meta">' + esc(cl.notes) + '</div>';
         if (isAdminUser()) {
             const open = portalOpenFor(cl.id);
-            html += open
-                ? '<div class="law-meta">' + badge('البورتال مفتوح', 'law-badge--done') + ' <bdi dir="ltr">' + esc(open.phone || '') + '</bdi></div>'
-                : '<div class="law-act-grid">' + btn('افتح بورتال', 'portal-invite', { id: cl.id }, 'law-btn--quiet law-btn--sm') + '</div>';
+            const asking = portalConfirm && String(portalConfirm.clientId) === String(cl.id);
+            if (open) {
+                html += '<div class="law-meta">' + badge('البورتال مفتوح', 'law-badge--done') + ' <bdi dir="ltr">' + esc(open.phone || '') + '</bdi></div>';
+            } else if (asking) {
+                html += '<div class="law-panel" style="margin:8px 0;padding:10px;border-color:#e6d6a2;background:#fdf8e8">'
+                    + '<div class="law-meta">افتح بورتال لـ <b>' + esc(cl.name) + '</b> على رقم <bdi dir="ltr">' + esc(cl.phone || '') + '</bdi>؟</div>'
+                    + '<div class="law-meta">هيشوف قضاياه والمستندات اللي معلّم عليها «تظهر للموكل» بس. تقدر تقفله في أي وقت.</div>'
+                    + '<div class="law-act-grid">'
+                    + btn('افتح البورتال', 'portal-invite-yes', { id: cl.id }, 'law-btn--primary law-btn--sm')
+                    + btn('إلغاء', 'portal-confirm-cancel', {}, 'law-btn--quiet law-btn--sm')
+                    + '</div></div>';
+            } else {
+                html += '<div class="law-act-grid">' + btn('افتح بورتال', 'portal-invite', { id: cl.id }, 'law-btn--quiet law-btn--sm') + '</div>';
+            }
         }
         const clFee = cases.reduce((a, c) => a + feeOf(c), 0);
         const clPaid = cases.reduce((a, c) => a + paidFor(c.id), 0);
@@ -7764,10 +7776,18 @@ function createApp(root, options) {
             }).catch(() => { setFlash('مش قادر أحفظ الإعدادات'); paintFlash(); });
         } else if (act === 'portal-code-close') {
             portalCode = null; render();
+        } else if (act === 'portal-confirm-cancel') {
+            portalConfirm = null; render();
         } else if (act === 'portal-invite') {
             const cl = clientById(data.id);
             if (!cl || !auth || !auth.portalInvite) { setFlash('مش لاقي الموكل'); paintFlash(); return; }
             if (!String(cl.phone || '').trim()) { setFlash('الموكل مالوش رقم موبايل — ضيفه الأول'); paintFlash(); return; }
+            portalConfirm = { clientId: cl.id }; render();
+        } else if (act === 'portal-invite-yes') {
+            const cl = clientById(data.id);
+            if (!cl || !auth || !auth.portalInvite) { setFlash('مش لاقي الموكل'); paintFlash(); return; }
+            if (!String(cl.phone || '').trim()) { setFlash('الموكل مالوش رقم موبايل — ضيفه الأول'); paintFlash(); return; }
+            portalConfirm = null;
             setFlash('بفتح البورتال...'); paintFlash();
             auth.portalInvite({ clientId: cl.id, phone: String(cl.phone).trim() }).then((res) => {
                 if (res && res.error) { setFlash('مش حصل: ' + res.error); paintFlash(); return; }
