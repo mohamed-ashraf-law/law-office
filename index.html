@@ -9069,6 +9069,11 @@ textarea.law-input{height:auto; padding:8px 10px}
 .d2-table td small{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; direction:rtl}
 .law-foot{padding:10px 14px 8px; font-size:11px; line-height:1.6; color:#8494a0; margin-bottom:84px}
 @media (min-width:900px){ .law-foot{margin-bottom:8px} }
+.d2-days{display:inline-flex; gap:5px; flex:0 0 auto}
+.d2-item .law-btn{flex:0 0 auto; white-space:nowrap}
+.law-task-opt{display:inline-flex; align-items:center; gap:6px}
+.d2-table .cn{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.d2-table td.num{max-width:0}
 
 </style>
 <script id="law-skin-js">
@@ -9221,7 +9226,8 @@ textarea.law-input{height:auto; padding:8px 10px}
       open.slice(0, 6).forEach(function (c) {
         var d = Math.max(0, num(c.fee) - (paid[c.id] || 0));
         h += '<tr data-act="tab" data-view="cases">'
-          + '<td class="num">' + esc(c.number || 'بدون رقم') + '<small>' + esc(c.type || c.court || '') + '</small></td>'
+          + '<td class="num"><span class="cn">' + esc(c.number || 'بدون رقم') + '</span>'
+          + ((c.type || c.court) ? '<small>' + esc(c.type || c.court) + '</small>' : '') + '</td>'
           + '<td class="crt">' + esc(clientName(db, c.clientId) || '—') + '</td>'
           + '<td>' + statusChip(c.status) + '</td>'
           + '<td class="num">' + (d > 0 ? money(d) : '0') + '</td></tr>';
@@ -9229,6 +9235,46 @@ textarea.law-input{height:auto; padding:8px 10px}
       h += '</tbody></table>';
     }
     h += '</div></div>';
+    return h;
+  }
+
+
+  function currentView() {
+    var on = document.querySelector('.law-drawer-item.is-on');
+    return on ? (on.getAttribute('data-view') || '') : '';
+  }
+
+  function toolsPanel(db, items) {
+    var hasBackup = items.some(function (x) { return x.view === 'backup'; });
+    var lp = window.lawPush || null;
+    var li = window.lawInstall || null;
+    var days = Number((db.office && db.office.staleDays) || 30);
+    var h = '<div class="d2-card" data-skin-tools="1"><div class="d2-card-h"><b>إعدادات وتنبيهات</b></div>';
+    if (li && li.can) {
+      h += '<div class="d2-item"><div class="body"><div class="ttl">تثبيت التطبيق</div>'
+        + '<div class="sub">يفتح من شاشة التطبيقات زي أي برنامج.</div></div>'
+        + '<button class="law-btn law-btn--primary law-btn--sm" type="button" data-act="install">ثبّت</button></div>';
+    }
+    if (hasBackup) {
+      h += '<div class="d2-item"><div class="body"><div class="ttl">نسخة احتياطية</div>'
+        + '<div class="sub">نزّل نسخة من بيانات المكتب.</div></div>'
+        + '<button class="law-btn law-btn--quiet law-btn--sm" type="button" data-act="tab" data-view="backup">افتح</button></div>';
+    }
+    if (lp && lp.supported) {
+      var on = lp.permission === 'granted';
+      h += '<div class="d2-item"><div class="body"><div class="ttl">إشعارات الجلسات</div>'
+        + '<div class="sub">' + (on ? 'شغالة على الجهاز ده' : 'مقفولة') + '</div></div>'
+        + '<button class="law-btn law-btn--quiet law-btn--sm" type="button" data-act="' + (on ? 'notify-off' : 'notify-on') + '">' + (on ? 'اقفلها' : 'شغّلها') + '</button></div>';
+      h += '<div class="d2-item"><div class="body"><div class="ttl">تنبيهات المهام المتأخرة</div>'
+        + '<div class="sub">نبّهني بالمهام اللي فات ميعادها.</div></div>'
+        + '<label class="law-task-opt"><input type="checkbox" id="law-task-remind"' + (window.__taskOpt === true ? ' checked' : '') + '><span></span></label></div>';
+    }
+    h += '<div class="d2-item"><div class="body"><div class="ttl">القضايا محتاجة تحديث بعد</div>'
+      + '<div class="sub">بعد كام يوم من غير حركة تتحسب محتاجة تحديث.</div></div>'
+      + '<span class="d2-days">' + [14, 30, 60, 90].map(function (n) {
+          return '<button type="button" class="law-btn law-btn--sm' + (n === days ? ' law-btn--primary' : ' law-btn--quiet') + '" data-act="stale-days" data-id="' + n + '">' + n + '</button>';
+        }).join('') + '</span></div>';
+    h += '</div>';
     return h;
   }
 
@@ -9389,25 +9435,31 @@ textarea.law-input{height:auto; padding:8px 10px}
 
       var db = data();
       if (!db || !Array.isArray(db.cases)) { return; }
+      var view = currentView();
+
+      if (view !== 'home') { return; }
+
       var html;
       try { html = dashboard(db); } catch (err) { return; }
 
-      /* hide the blocks the dashboard replaces */
-      Array.prototype.forEach.call(body.children, function (ch) {
-        var h2 = ch.querySelector ? ch.querySelector('h2') : null;
-        var t = h2 ? (h2.textContent || '').trim() : '';
-        if (ch.classList.contains('law-home-lead') || ch.classList.contains('law-tiles')
-          || t === 'ملخص اليوم' || (ch.classList.contains('law-meta'))) {
-          ch.style.display = 'none';
-          ch.setAttribute('data-skin-hidden', '1');
-        }
-      });
-      var acts = body.querySelectorAll('.law-actions');
-      Array.prototype.forEach.call(acts, function (a) {
-        if (a.querySelector('[data-view="dash"]')) { a.style.display = 'none'; a.setAttribute('data-skin-hidden', '1'); }
-      });
-
       body.insertAdjacentHTML('afterbegin', html);
+      if (!window.__skinFirstRender) { window.__skinFirstRender = Math.round(performance.now()); }
+      var hasTools = !!body.querySelector('[data-skin-tools]');
+      if (!hasTools) {
+        try { body.insertAdjacentHTML('beforeend', toolsPanel(db, items)); } catch (e3) { /* ignore */ }
+      }
+      /* remove only the old blocks the new dashboard replaces; keep alerts and lists */
+      Array.prototype.slice.call(body.children).forEach(function (ch) {
+        if (ch.getAttribute && (ch.getAttribute('data-skin-home') || ch.getAttribute('data-skin-tools'))) { return; }
+        var drop = false;
+        if (ch.classList.contains('law-home-lead') || ch.classList.contains('law-tiles') || ch.classList.contains('law-meta')) { drop = true; }
+        if (ch.classList.contains('law-install-card')) { drop = true; }
+        if (ch.classList.contains('law-actions') && ch.querySelector('[data-view="dash"]')) { drop = true; }
+        if (ch.querySelector && (ch.querySelector('[data-act="notify-on"]') || ch.querySelector('[data-act="notify-off"]') || ch.querySelector('[data-view="backup"]'))) { drop = true; }
+        var h2 = ch.querySelector ? ch.querySelector('h2') : null;
+        if (h2 && (h2.textContent || '').trim() === 'ملخص اليوم') { drop = true; }
+        if (drop) { body.removeChild(ch); }
+      });
     } catch (e) {
       /* never break the app */
     } finally {
