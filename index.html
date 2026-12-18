@@ -1890,6 +1890,7 @@ function createApp(root, options) {
         ['sessions', 'الجلسات', 'sessions'],
         ['fees', 'الأتعاب', 'fees'],
         ['accounts', 'الحساب', 'fees'],
+        ['cash', 'الخزينة', 'fees'],
         ['docs', 'المستندات', 'documents'],
         ['templates', 'الصياغة', 'templates'],
         ['assist', 'المساعد', 'assistant'],
@@ -2351,6 +2352,7 @@ function createApp(root, options) {
         if (view === 'postponed') return viewPostponed();
         if (view === 'fees') return viewFees();
         if (view === 'accounts') return viewAccounts();
+        if (view === 'cash') return viewCash();
         if (view === 'docs') return viewDocs();
         if (view === 'templates') return viewTemplates();
         if (view === 'assist') return viewAssist();
@@ -5210,6 +5212,52 @@ function createApp(root, options) {
             + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
     }
 
+    function cashForm() {
+        const id = form && form.kind === 'cash' && form.id ? form.id : '';
+        const r = id ? ((db.cash || []).find((x) => x.id === id) || {}) : {};
+        return '<form class="law-form" data-form="cash" data-id="' + esc(id) + '">'
+            + '<div class="law-form-title">' + (id ? 'تعديل حركة خزينة' : 'حركة خزينة جديدة') + '</div>'
+            + '<div class="law-grid">'
+            + field('kind', 'النوع', r.kind || 'in', { type: 'select', options: [{ value: 'in', label: 'إيداع' }, { value: 'out', label: 'صرف' }] })
+            + field('amount', 'المبلغ (ج.م)', id ? String(r.amount || '') : '', { type: 'number', inputmode: 'numeric', required: true })
+            + field('date', 'التاريخ', r.date || todayISO(), { type: 'date' })
+            + field('reason', 'البيان', r.reason || '', { wide: true, placeholder: 'إيداع من تحصيل، مصروف نقدي، عهدة...' })
+            + '</div>'
+            + '<div class="law-form-foot">' + btn('حفظ', 'save', {}, 'law-btn--primary')
+            + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
+    }
+
+    function cashBalance() {
+        const rows = Array.isArray(db.cash) ? db.cash : [];
+        return rows.reduce((acc, r) => acc + (r.kind === 'out' ? -1 : 1) * (Number(r.amount) || 0), 0);
+    }
+
+    function viewCash() {
+        const rows = (Array.isArray(db.cash) ? db.cash : []).slice()
+            .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        const bal = cashBalance();
+        let html = '<div class="law-head"><h2>الخزينة</h2><span class="law-head-note">' + rows.length + ' حركة</span>'
+            + btn('حركة جديدة', 'new', { kind: 'cash' }, 'law-btn--primary law-btn--sm') + '</div>';
+        if (form && form.kind === 'cash') { html += cashForm(); }
+        html += '<div class="law-kpis">'
+            + kpi('رصيد الخزينة', money(bal), 'إيداعات ناقص مصروفات', bal < 0 ? 'bad' : '')
+            + kpi('إجمالي الإيداعات', money(rows.filter((r) => r.kind !== 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), rows.length + ' حركة')
+            + kpi('إجمالي المصروفات', money(rows.filter((r) => r.kind === 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), 'من الخزينة')
+            + '</div>';
+        html += '<div class="law-section"><div class="law-meta">الخزينة دي رصيد نقدي واحد للمكتب: كل إيداع وكل صرف بيتسجل هنا بتاريخه وبيانه، والرصيد بيتحسب من الحركات.</div></div>';
+        html += rows.length ? rows.map((r) => {
+            const out = r.kind === 'out';
+            return '<div class="law-row"><div class="law-row-main">'
+                + '<div class="law-row-title">' + (out ? 'صرف' : 'إيداع') + ' — ' + money(Number(r.amount) || 0) + '</div>'
+                + '<div class="law-meta">' + esc(fmtDate(r.date || '')) + (r.reason ? ' · ' + esc(r.reason) : '') + (r.by ? ' · ' + esc(r.by) : '') + '</div>'
+                + '</div><div class="law-row-side">'
+                + btn('تعديل', 'edit', { kind: 'cash', id: r.id }, 'law-btn--quiet law-btn--sm')
+                + (isAdminUser() ? btn('حذف', 'del', { kind: 'cash', id: r.id }, 'law-btn--quiet law-btn--sm') : '')
+                + '</div></div>';
+        }).join('') : '<div class="law-empty">مفيش حركات خزينة لسه. ابدأ بحركة إيداع.</div>';
+        return html;
+    }
+
     function viewFees() {
         const t = totals();
         let html = '<div class="law-head"><h2>الأتعاب والمدفوعات</h2><span class="law-head-note">'
@@ -7193,6 +7241,15 @@ function createApp(root, options) {
                 name: v.name || '', phone: v.phone || '', email: v.email || '', address: v.address || '', notes: v.notes || '',
                 nationalId: v.nationalId || '', agreed: num(v.agreed), branch: v.branch || '',
             });
+        } else if (kind === 'cash') {
+            if (!Array.isArray(db.cash)) { db.cash = []; }
+            const amt = num(v.amount);
+            if (!(amt > 0)) { setFlash('اكتب مبلغ صحيح'); return; }
+            const cid = id || uid('cash');
+            const rec = { id: cid, kind: (v.kind === 'out' ? 'out' : 'in'), amount: amt, date: v.date || todayISO(), reason: v.reason || '', by: logWho() };
+            const i = db.cash.findIndex((x) => x && x.id === cid);
+            if (i >= 0) { db.cash[i] = Object.assign({}, db.cash[i], rec); } else { db.cash.push(rec); }
+            logAdd(i >= 0 ? 'edit' : 'add', 'cash', (rec.kind === 'out' ? 'صرف ' : 'إيداع ') + money(rec.amount) + (rec.reason ? ' — ' + rec.reason : ''));
         } else if (kind === 'poa') {
             const cl = clientById(v.clientId || '') || clientById(poaOwnerId(id) || '');
             if (cl) {
