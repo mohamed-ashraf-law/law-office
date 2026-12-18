@@ -1943,6 +1943,7 @@ function createApp(root, options) {
         ['companies', 'الشركات التجارية', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
+        ['review', 'المراجعة', 'team'],
         ['perf', 'الأداء', 'team'],
         ['team', 'الحسابات', 'team'],
         ['office', 'بيانات المكتب', 'team'],
@@ -2009,7 +2010,7 @@ function createApp(root, options) {
     }
 
     function visibleTabs() {
-        return TABS.filter((t) => (t[0] === 'home' ? can('dashboard') : ((t[0] === 'team' || t[0] === 'log' || t[0] === 'alerts' || t[0] === 'perf') ? !!(auth && auth.role === 'admin') : can(t[2]))));
+        return TABS.filter((t) => (t[0] === 'home' ? can('dashboard') : ((t[0] === 'team' || t[0] === 'log' || t[0] === 'alerts' || t[0] === 'perf' || t[0] === 'review') ? !!(auth && auth.role === 'admin') : can(t[2]))));
     }
 
     function navBar() {
@@ -2398,6 +2399,7 @@ function createApp(root, options) {
         if (view === 'postponed') return viewPostponed();
         if (view === 'fees') return viewFees();
         if (view === 'accounts') return viewAccounts();
+        if (view === 'review') return viewReview();
         if (view === 'perf') return viewPerformance();
         if (view === 'cash') return viewCash();
         if (view === 'installments') return viewInstallments();
@@ -3729,9 +3731,21 @@ function createApp(root, options) {
         return html;
     }
 
+    let mfaStates = null;
+    function loadMfaStates() {
+        if (!auth || typeof auth.adminList !== 'function') { mfaStates = {}; return; }
+        auth.adminList().then(function (res) {
+            const map = {};
+            ((res && res.members) || []).forEach(function (r) { map[r.user_id] = (r.mfa === true); });
+            mfaStates = map;
+            render();
+        }).catch(function () { mfaStates = {}; render(); });
+    }
+
     function viewTeam() {
         if (!auth) return '<div class="law-empty">إدارة الحسابات متاحة في النسخة المستضافة بس.</div>';
         if (auth.role !== 'admin') return '<div class="law-empty">حسابات المكتب بيديرها مدير المكتب بس.</div>';
+        if (mfaStates === null && auth && auth.role === 'admin' && typeof auth.adminList === 'function') { loadMfaStates(); }
         const members = (auth.members && auth.members()) || [];
         let html = '<div class="law-head"><h2>حسابات المكتب</h2><span class="law-head-note">' + members.length + ' حساب</span></div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>ضيف حساب موظف</h2></div>'
@@ -3753,7 +3767,14 @@ function createApp(root, options) {
             return '<div class="law-row"><div class="law-row-main">'
                 + '<div class="law-name">' + esc(m.full_name || m.phone || m.user_id) + (isMe ? ' (انت)' : '') + '</div>'
                 + '<div class="law-meta">' + esc(m.phone || '') + ' · ' + esc(m.job_title || (m.role === 'admin' ? 'مدير المكتب' : 'موظف')) + ' · '
-                + (m.active ? badge('شغال', 'law-badge--done') : badge('موقوف', 'law-badge--late')) + '</div>'
+                + (m.active ? badge('شغال', 'law-badge--done') : badge('موقوف', 'law-badge--late'))
+                + ' ' + (function () {
+                    const st = mfaStates && Object.prototype.hasOwnProperty.call(mfaStates, m.user_id) ? mfaStates[m.user_id] : null;
+                    if (st === true) { return badge('التحقق بخطوتين: مفعّل', 'law-badge--done'); }
+                    if (st === false) { return badge('التحقق بخطوتين: مش مفعّل', 'law-badge--near'); }
+                    return badge('التحقق بخطوتين: بيفحص...', '');
+                })()
+                + '</div>'
                 + '</div><div class="law-row-side">'
                 + (m.role === 'admin' ? '' :
                     '<input class="law-input law-pw" id="pw-' + esc(m.user_id) + '" type="text" placeholder="كلمة سر جديدة" style="max-width:150px" />'
@@ -6761,6 +6782,46 @@ function createApp(root, options) {
         return Object.keys(map).map((k) => map[k]).sort((a, b) => b.total - a.total);
     }
 
+    function reviewItems() {
+        const files = (db.files || []).filter((f) => f && f.quarantine);
+        const tasks = (db.tasks || []).filter((t) => t && t.review && !t.done);
+        return { files: files, tasks: tasks };
+    }
+
+    function viewReview() {
+        const r = reviewItems();
+        const total = r.files.length + r.tasks.length;
+        let html = '<div class="law-head"><h2>المراجعة</h2><span class="law-head-note">' + total + ' حاجة مستنية</span></div>';
+        html += '<div class="law-section"><div class="law-meta">كل إضافة موظف مستنية موافقة أو رفض في مكان واحد: المستندات المرفوعة، والمهام اللي اتعلّمت «تنتظر مراجعة». '
+            + 'الاعتماد هنا هو نفسه اللي في شاشة المستندات وشاشة المهام.</div></div>';
+        if (!total) { return html + '<div class="law-empty">مفيش حاجة مستنية مراجعة دلوقتي.</div>'; }
+        if (r.files.length) {
+            html += '<div class="law-head" style="margin-top:16px"><h2>مستندات مستنية الموافقة</h2><span class="law-head-note">' + r.files.length + '</span></div>';
+            html += r.files.map((f) => {
+                const c = caseById(f.caseId);
+                return '<div class="law-row"><div class="law-row-main">'
+                    + '<div class="law-name">' + esc(f.name || 'ملف') + '</div>'
+                    + '<div class="law-meta">' + esc(c ? caseLabel(c) : 'بدون قضية') + ' · رفعها: ' + esc(f.uploadedBy || f.by || 'غير معروف') + (f.date ? ' · ' + esc(dmy(f.date)) : '') + '</div>'
+                    + '</div><div class="law-row-side law-act-grid">'
+                    + btn('موافقة', 'doc-approve', { id: f.id }, 'law-btn--primary law-btn--sm')
+                    + btn('رفض', 'doc-reject', { id: f.id }, 'law-btn--quiet law-btn--sm') + '</div></div>';
+            }).join('');
+        }
+        if (r.tasks.length) {
+            html += '<div class="law-head" style="margin-top:16px"><h2>مهام مستنية المراجعة</h2><span class="law-head-note">' + r.tasks.length + '</span></div>';
+            html += r.tasks.map((t) => {
+                const c = caseById(t.caseId);
+                return '<div class="law-row"><div class="law-row-main">'
+                    + '<div class="law-name">' + esc(t.title || 'مهمة') + '</div>'
+                    + '<div class="law-meta">' + esc(c ? caseLabel(c) : 'بدون قضية') + (t.dueAt ? ' · ' + esc(fmtShort(t.dueAt)) : '') + (t.reviewBy ? ' · طلبها: ' + esc(t.reviewBy) : '') + '</div>'
+                    + '</div><div class="law-row-side law-act-grid">'
+                    + btn('اعتماد', 'task-review', { id: t.id, by: logWho() }, 'law-btn--primary law-btn--sm')
+                    + btn('رجّعها للشغل', 'task-review', { id: t.id, by: logWho() }, 'law-btn--quiet law-btn--sm') + '</div></div>';
+            }).join('');
+        }
+        return html;
+    }
+
     function viewPerformance() {
         const ym = reportMonth;
         const rows = perfRows(ym);
@@ -7291,7 +7352,7 @@ function createApp(root, options) {
     }
 
     function logFiltered() {
-        return (db.log || []).filter((r) => {
+        return (db.log || []).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).filter((r) => {
             if (logWhoFilter && r.by !== logWhoFilter) { return false; }
             if (logKindFilter && r.kind !== logKindFilter) { return false; }
             const d = String(r.at || '').slice(0, 10);
@@ -9120,6 +9181,7 @@ function createApp(root, options) {
             .then(function (r) { if (!r.ok) { throw new Error('secret_del'); } return true; });
         }
       },
+      adminList: function () { return adminCall(s, { action: 'list' }); },
       portalInvite: function (p) { return portalRpc(s, 'portal_invite', { p_client_id: p.clientId, p_phone: p.phone }).then(function (r) { return r.json(); }); },
       portalRevoke: function (p) { return portalRpc(s, 'portal_revoke', { p_access_id: p.accessId }).then(function (r) { return r.json(); }); },
       portalList: function () { return portalRpc(s, 'portal_list', {}).then(function (r) { return r.json(); }); },
@@ -9849,6 +9911,9 @@ textarea.law-input{height:auto; padding:8px 10px}
 
 /* clearance so the fixed bar never covers content or the footer strip */
 @media (max-width:899px){
+  /* item 12: the floating + duplicated the quick actions already in the bottom bar and sat on top
+     of the content on narrow screens, so it goes away there and the bar keeps the same actions. */
+  .d2-fab{display:none}
   .law-app{padding-bottom:118px}
   .law-footer, .law-app > footer{margin-bottom:70px}
 }
