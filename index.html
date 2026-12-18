@@ -1751,7 +1751,7 @@ function createApp(root, options) {
         });
     }
 
-    const ADMIN_ONLY_ACTS = ['del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive'];
+    const ADMIN_ONLY_ACTS = ['edit', 'del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive'];
 
     function isAdminUser() {
         return !auth || auth.role === 'admin';
@@ -2009,6 +2009,13 @@ function createApp(root, options) {
             + '</div></div>';
     }
 
+    function refreshPermCount() {
+        const box = root.querySelector('#law-perm-count');
+        if (!box) { return; }
+        const n = root.querySelectorAll('input[name="perm"]:checked').length;
+        box.textContent = 'المتعلّم: ' + n + ' قسم. اللي مش متعلّم عليه = ممنوع.';
+    }
+
     function permGrid(selected) {
         const on = Array.isArray(selected) ? selected : [];
         let html = '<div class="law-perms">';
@@ -2029,7 +2036,7 @@ function createApp(root, options) {
             html += '<label class="law-perm law-perm-locked"><input type="checkbox" disabled /><span>🔒 ' + esc(p[1]) + '</span></label>';
         });
         html += '</div></div>';
-        html += '<div class="law-perm-count">المتعلّم: ' + on.length + ' قسم. اللي مش متعلّم عليه = ممنوع.</div>';
+        html += '<div class="law-perm-count" id="law-perm-count">المتعلّم: ' + on.length + ' قسم. اللي مش متعلّم عليه = ممنوع.</div>';
         html += '</div>';
         return html;
     }
@@ -3706,7 +3713,7 @@ function createApp(root, options) {
             + '<form class="law-form" data-form="member"><div class="law-grid">'
             + field('full_name', 'اسم الموظف', '', { wide: true, placeholder: 'مثال: سارة أحمد' })
             + field('phone', 'رقم الموبايل', '', { required: true, inputmode: 'numeric', dir: 'ltr', placeholder: '01012345678' })
-            + field('password', 'كلمة السر', '', { required: true, placeholder: '٦ حروف على الأقل' })
+            + field('password', 'كلمة السر', '', { required: true, type: 'password', placeholder: '٦ حروف على الأقل' })
             + field('job_title', 'الوظيفة', 'محامي', { type: 'select', options: optionsOf(JOB_TITLES) })
             + field('job_title_other', 'وظيفة تانية', '', { placeholder: 'اكتبها لو اخترت أخرى' })
             + '</div>'
@@ -4086,7 +4093,7 @@ function createApp(root, options) {
         html += '<div class="law-hint">لو مفيش مزود، المدير بياخد الكود ويبعته للموكل بنفسه على واتساب. المفتاح بيتخزن على السيرفر بس ومش بيرجع للصفحة.</div>';
         html += '<div class="law-grid">'
             + '<label class="law-field"><span>المزود</span><select class="law-input" id="prov-name"><option value=""' + (!st.provider ? ' selected' : '') + '>بدون (يدوي)</option><option value="twilio"' + (st.provider === 'twilio' ? ' selected' : '') + '>Twilio</option><option value="cequens"' + (st.provider === 'cequens' ? ' selected' : '') + '>CEQUENS</option></select></label>'
-            + '<label class="law-field"><span>API key' + (st.has_key ? ' (محفوظ)' : '') + '</span><input class="law-input" id="prov-key" dir="ltr" placeholder="' + (st.has_key ? 'سيبه فاضي عشان يفضل زي ما هو' : 'ACxxx:token أو مفتاح CEQUENS') + '" /></label>'
+            + '<label class="law-field"><span>API key' + (st.has_key ? ' (محفوظ)' : '') + '</span><input class="law-input" id="prov-key" type="password" autocomplete="off" dir="ltr" placeholder="' + (st.has_key ? 'سيبه فاضي عشان يفضل زي ما هو' : 'ACxxx:token أو مفتاح CEQUENS') + '" /></label>'
             + '<label class="law-field"><span>اسم المرسل / الرقم</span><input class="law-input" id="prov-sender" dir="ltr" value="' + esc(st.sender_id || '') + '" /></label>'
             + '<label class="law-field"><span>مفعّل</span><select class="law-input" id="prov-on"><option value="0"' + (!st.enabled ? ' selected' : '') + '>لأ</option><option value="1"' + (st.enabled ? ' selected' : '') + '>أيوه</option></select></label>'
             + '</div><div class="law-actions">' + btn('احفظ إعدادات الإرسال', 'provider-save', {}, 'law-btn--primary law-btn--sm') + '</div></div>';
@@ -7389,7 +7396,14 @@ function createApp(root, options) {
                 + '<div class="law-meta">' + esc(alertKindLabel(a.kind)) + (a.seen ? '' : ' · جديد') + '</div>'
                 + '<div class="law-meta">' + esc(d) + '</div>'
                 + (plain ? '<div style="margin-top:6px">' + esc(plain) + '</div>' : '')
-                + '<div class="law-meta" style="margin-top:6px;word-break:break-word;font-size:11px">' + esc(a.detail || '') + '</div>'
+                + (function () {
+                    const d = String(a.detail || '');
+                    const hasArabic = /[\u0600-\u06FF]/.test(d);
+                    if (!d) { return ''; }
+                    return hasArabic
+                        ? '<div class="law-meta" style="margin-top:6px;word-break:break-word;font-size:11px">' + esc(d) + '</div>'
+                        : '<div class="law-meta" style="margin-top:6px">التفاصيل التقنية مسجلة في سجل النظام.</div>';
+                })()
                 + '</div>';
         }).join('') : '<div class="law-empty">مفيش تنبيهات دلوقتي.</div>';
         return html;
@@ -8804,6 +8818,7 @@ function createApp(root, options) {
         if (t.id === 'law-log-kind') { logKindFilter = t.value; render(); return; }
         if (t.id === 'law-log-from') { logFrom = t.value; render(); return; }
         if (t.id === 'law-log-to') { logTo = t.value; render(); return; }
+        if (t && t.getAttribute && t.getAttribute('name') === 'perm') { refreshPermCount(); return; }
         if (t.id === 'law-doc-file' && t.files && t.files[0]) { uploadDocFile(t.files[0]); return; }
         if (t.id === 'law-ocr-file' && t.files && t.files[0]) { runOcr(t.files[0]); return; }
         if (t.id === 'law-file' && t.files && t.files[0]) {
