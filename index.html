@@ -6623,6 +6623,32 @@ function createApp(root, options) {
         return html;
     }
 
+    function csvReport(ym) {
+        const rows = [['النوع', 'التاريخ', 'القضية', 'البيان', 'المبلغ']];
+        monthPayments(ym).forEach((p) => {
+            const c = caseById(p.caseId);
+            rows.push(['دفعة', p.date || '', c ? caseLabel(c) : 'بدون قضية', p.note || p.method || '', String(num(p.amount))]);
+        });
+        (db.expenses || []).filter((e) => inMonth(e.date, ym)).forEach((e) => {
+            const c = caseById(e.caseId);
+            rows.push(['مصروف', e.date || '', c ? caseLabel(c) : 'بدون قضية', e.note || '', String(num(e.amount))]);
+        });
+        db.cases.filter((c) => inMonth(c.openedAt, ym)).forEach((c) => {
+            rows.push(['قضية جديدة', c.openedAt || '', caseLabel(c), c.clientId ? ((db.clients || []).find((x) => x && x.id === c.clientId) || {}).name || '' : '', '']);
+        });
+        return rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    }
+
+    function downloadCsv(name, text) {
+        const blob = new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
     function viewReports() {
         const ym = reportMonth;
         const pays = monthPayments(ym);
@@ -6650,7 +6676,8 @@ function createApp(root, options) {
         html += '<div class="law-section"><div class="law-head"><h2>ملخص جاهز للنسخ</h2></div>';
         html += '<textarea id="law-report-out" class="law-input law-out" rows="12" readonly>' + esc(reportText(ym)) + '</textarea>';
         html += '<div class="law-actions">' + btn('انسخ التقرير', 'copy', { target: '#law-report-out' }, 'law-btn--primary')
-            + (isAdminUser() ? btn('طباعة / PDF', 'print-report', { id: ym }, 'law-btn--sm') : '') + '</div></div>';
+            + (isAdminUser() ? btn('طباعة / PDF', 'print-report', { id: ym }, 'law-btn--sm')
+                + btn('تنزيل CSV', 'csv-report', { id: ym }, 'law-btn--quiet law-btn--sm') : '') + '</div></div>';
         html += '<div class="law-head" style="margin-top:18px"><h2>فواتير الشهر</h2></div>';
         html += invs.length ? invs.map((i) => '<div class="law-row"><div class="law-row-main"><div class="law-name">' + esc(i.number || '') + ' · ' + esc(money(i.amount)) + '</div>'
             + '<div class="law-meta">' + esc((caseById(i.caseId) ? caseLabel(caseById(i.caseId)) : 'بدون قضية')) + '</div></div></div>').join('')
@@ -7796,6 +7823,9 @@ function createApp(root, options) {
             if (window.lawInstall && window.lawInstall.prompt) { window.lawInstall.prompt(); }
         } else if (act === 'chart-range') {
             chartRange = data.preset === '12' ? 12 : 6; render();
+        } else if (act === 'csv-report') {
+            downloadCsv('تقرير-' + data.id + '.csv', csvReport(data.id));
+            setFlash('تم تنزيل تقرير ' + data.id);
         } else if (act === 'receipt') {
             const p = (db.payments || []).find((x) => x && x.id === data.id);
             if (p) {
