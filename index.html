@@ -1724,12 +1724,12 @@ function createApp(root, options) {
                 const rec = upsert(db.files, 'file', '', {
                     caseId: caseId || '', clientId: clientId || '', name: file.name, size: file.size, mime: file.type || '', path: res.path,
                     date: todayISO(), docId: docId, version: version, sha: sha || '', by: logWho(), at: new Date().toISOString(),
-                    quarantine: true, uploadedBy: logWho(),
+                    quarantine: !isAdminUser(), uploadedBy: logWho(),
                 });
                 docTarget = '';
                 save();
                 render();
-                setFlash('المستند اترفع — مستني موافقة المدير قبل ما يظهر في مستندات المكتب');
+                setFlash(isAdminUser() ? 'المستند اترفع وظهر في مستندات المكتب' : 'المستند اترفع — مستني موافقة المدير قبل ما يظهر في مستندات المكتب');
                 setFlash('المستند اترفع — بقرأ نصه للبحث...');
                 indexDoc(rec, file).then((r) => {
                     save();
@@ -6324,10 +6324,10 @@ function createApp(root, options) {
             + '<div class="law-meta">' + esc(c ? caseLabel(c) : 'بدون قضية') + (t.repeat && t.repeat !== 'مرة واحدة' ? ' · ' + esc(t.repeat) : '') + (t.notes ? ' · ' + esc(t.notes) : '') + '</div>'
             + (lawyerName(t.assigneeId) ? '<div class="law-meta">المسؤول: ' + esc(lawyerName(t.assigneeId)) + '</div>' : '')
             + ((t.startDate || t.dueAt) ? '<div class="law-meta">' + (t.startDate ? 'من ' + esc(dmy(t.startDate)) + ' ' : '') + (t.dueAt ? 'إلى ' + esc(dmy(t.dueAt)) : '') + '</div>' : '')
-            + (t.review && !t.done ? '<div class="law-meta">' + badge('تنتظر مراجعة', 'law-badge--near') + '</div>' : '')
+            + (t.review && !t.done && t.reviewBy && t.reviewBy !== logWho() ? '<div class="law-meta">' + badge('تنتظر مراجعة', 'law-badge--near') + '</div>' : '')
             + '</div>'
             + '<div class="law-row-side law-act-grid">'
-            + (t.done ? '' : btn(t.review ? 'رجّعها للشغل' : 'تنتظر مراجعة', 'task-review', { id: t.id }, 'law-btn--quiet'))
+            + (t.done ? '' : btn(t.review ? 'رجّعها للشغل' : 'تنتظر مراجعة', 'task-review', { id: t.id, by: logWho() }, 'law-btn--quiet'))
             + btn(t.done ? 'رجّعها' : 'خلصتها', 'task-done', { id: t.id }, t.done ? 'law-btn--quiet' : 'law-btn--primary')
             + btn('تعديل', 'edit', { kind: 'task', id: t.id }, 'law-btn--quiet')
             + btn('حذف', 'del', { kind: 'task', id: t.id }, 'law-btn--quiet')
@@ -8634,7 +8634,12 @@ function createApp(root, options) {
             save(); render(); setFlash('بقى بعد ' + staleDays() + ' يوم');
         } else if (act === 'task-review') {
             const t = recById(db.tasks, data.id);
-            if (t) { t.review = !t.review; save(); render(); setFlash(t.review ? 'المهمة بقت تنتظر مراجعة' : 'رجعت للشغل'); }
+            if (t) {
+                t.review = !t.review;
+                t.reviewBy = t.review ? (data.by || logWho()) : '';
+                save(); render();
+                setFlash(t.review ? 'المهمة بقت تنتظر مراجعة' : 'رجعت للشغل');
+            }
         } else if (act === 'task-done') {
             const t = recById(db.tasks, data.id);
             if (t) {
@@ -9960,7 +9965,7 @@ textarea.law-input{height:auto; padding:8px 10px}
     h += '<div class="d2-day"><b>' + esc(AR_DAYS[now.getDay()]) + ' ' + dmy(today) + '</b>'
       + '<span>' + esc(office.city || office.name || '') + '</span></div>';
     h += '<div class="d2-sum">'
-      + '<span><i>مهام</i> ' + (late.length + todayTasks.length) + '</span>'
+      + '<span><i>مهام مفتوحة</i> ' + arr(db.tasks).filter(function (t) { return !t.done; }).length + '</span>'
       + '<span><i>جلسات قادمة</i> ' + sessions.length + '</span>'
       + '<span><i>متبقي</i> ' + money(totalDue) + ' ج.م</span>'
       + '</div>';
