@@ -837,7 +837,9 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-gate-title{font-size:22px;font-weight:600;text-align:center}
 .law-gate-sub{font-size:13px;color:#585254;text-align:center;margin:6px 0 16px}
 .law-gate-label{display:block;font-size:13px;margin-bottom:12px}
-.law-gate-label input{width:100%;margin-top:6px;padding:11px 12px;border:1px solid #dcdadb;border-radius:10px;font-size:15px}
+.law-gate-label input{width:100%;margin-top:6px;padding:11px 12px;border:1px solid #dcdadb;border-radius:10px;font-size:15px;box-sizing:border-box;max-width:100%}
+.law-gate-card input,.law-gate-card select,.law-gate-card textarea{box-sizing:border-box;max-width:100%}
+#law-sec input,#law-sec select,#law-sec textarea{box-sizing:border-box;max-width:100%}
 .law-gate-btn{width:100%;padding:12px;border:0;border-radius:10px;background:#251f21;color:#fff;font-size:15px;font-weight:600}
 .law-gate-msg{font-size:13px;color:#b3261e;text-align:center;margin-top:10px;min-height:18px}
 .law-gate-msg.law-gate-msg--wait{color:#585254}
@@ -2716,10 +2718,10 @@ function createApp(root, options) {
         const last = db.lastBackupAt ? String(db.lastBackupAt).slice(0, 10) : '';
         const d = last ? diffDays(last) : null;
         const age = (d === null) ? null : -d;
-        if (last && age !== null && age < 30) { return ''; }
+        if (last && age !== null && age < 7) { return ''; }
         const sub = last
             ? ('آخر نسخة كانت ' + dmy(last) + ' — بقالها ' + age + ' يوم. من غير نسخة جديدة، أي مشكلة في الجهاز ممكن تضيّع بيانات المكتب.')
-            : 'لسه ما نزّلتش نسخة احتياطية للبيانات. نسخة واحدة كل شهر كفاية، وبتنزّل في ثانية.';
+            : 'لسه ما نزّلتش نسخة احتياطية للبيانات. نسخة واحدة كل أسبوع كفاية، وبتنزّل في ثانية.';
         return '<div class="law-install-card law-backup-card">'
             + '<span class="law-install-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span>'
             + '<div class="law-install-txt"><div class="law-install-title">' + (last ? 'النسخة الاحتياطية قديمة' : 'خد نسخة احتياطية') + '</div>'
@@ -7376,6 +7378,18 @@ function createApp(root, options) {
             + btn('تحديث', 'alerts-refresh', {}, 'law-btn--quiet law-btn--sm')
             + (fresh ? btn('علّم الكل كمقروء', 'alerts-seen', {}, 'law-btn--quiet law-btn--sm') : '')
             + '</div></div>';
+        const bk = (function () {
+            const last = db.lastBackupAt ? String(db.lastBackupAt).slice(0, 10) : '';
+            const d = last ? diffDays(last) : null;
+            const age = (d === null) ? null : -d;
+            if (last && age !== null && age < 7) { return ''; }
+            return '<div class="law-section"><div class="law-head"><h2>نسخة احتياطية</h2></div>'
+                + '<div class="law-meta">' + (last
+                    ? 'آخر نسخة كانت ' + esc(dmy(last)) + ' — بقالها ' + age + ' يوم. نزّل نسخة جديدة من شاشة «نسخة احتياطية».'
+                    : 'لسه ما نزّلتش نسخة احتياطية للبيانات. نزّل نسخة من شاشة «نسخة احتياطية».')
+                + '</div></div>';
+        })();
+        if (bk) { html += bk; }
         const watch = appealWatch();
         if (watch.length) {
             html += '<div class="law-section"><div class="law-head"><h2>مواعيد استئناف قريبة</h2><span class="law-head-note">' + watch.length + '</span></div>'
