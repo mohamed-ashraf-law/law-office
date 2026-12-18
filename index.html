@@ -1731,15 +1731,15 @@ function createApp(root, options) {
                 save();
                 render();
                 setFlash('المستند اترفع — مستني موافقة المدير قبل ما يظهر في مستندات المكتب');
-                if (isPdfFile({ name: file.name, mime: file.type })) {
-                    setFlash('المستند اترفع — بقرأ النص بتاعه للبحث...');
-                    file.arrayBuffer().then(pdfText).then((out) => {
-                        applyPdfText(rec, out);
-                        save();
-                        render();
-                        setFlash(out.text ? 'المستند اترفع ونصه جاهز للبحث' : 'المستند اترفع، بس هو صور مش نص — مش ممكن البحث جواه');
-                    }).catch(() => { setFlash('المستند اترفع. نصه ما اتقراش، اضغط «اقرأ النص» من القايمة.'); });
-                }
+                setFlash('المستند اترفع — بقرأ نصه للبحث...');
+                indexDoc(rec, file).then((r) => {
+                    save();
+                    render();
+                    if (!r || !r.text) { setFlash('المستند اترفع، بس مفيش نص اتقرأ منه (صور مش واضحة أو صفحة فاضية). البحث جواه مش هيلاقي حاجة.'); return; }
+                    setFlash(r.source === 'ocr'
+                        ? 'المستند اترفع ونصه اتقرأ بالـ OCR (ثقة ' + (r.conf || 0) + '٪) — راجع النص قبل الاعتماد عليه'
+                        : 'المستند اترفع ونصه جاهز للبحث');
+                }).catch(() => { setFlash('المستند اترفع. نصه ما اتقراش، اضغط «اقرأ النص» من القايمة.'); });
                 return rec;
             });
         }).catch((err) => {
@@ -5592,10 +5592,56 @@ function createApp(root, options) {
         return html;
     }
 
+    let indexBusy = false;
+    function docsWithoutText() {
+        return (db.files || []).filter((f) => f && f.path && !f.text);
+    }
+    function indexPanel() {
+        const todo = docsWithoutText();
+        const withText = (db.files || []).filter((f) => f && f.text).length;
+        const scanned = (db.files || []).filter((f) => f && f.scanned).length;
+        if (!todo.length && !withText && !scanned) { return ''; }
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>فهرسة نص المستندات</h2><span class="law-head-note">'
+            + withText + ' متفهرس · ' + todo.length + ' لسه</span></div>'
+            + '<div class="law-meta">البحث بيدور في نص الـ PDF المولّد من الكمبيوتر، وفي الصور والمسح الضوئي بعد قراءتها بالـ OCR. '
+            + 'المستندات اللي مفيش فيها نص بتظهر في نتايج البحث بأنها مصورة وما اتفحصتش.</div>';
+        if (todo.length) {
+            html += '<div class="law-actions">'
+                + btn(indexBusy ? 'بفهرس...' : 'فهرس المستندات اللي لسه', 'doc-index-all', {}, 'law-btn--primary law-btn--sm')
+                + '</div>';
+        }
+        return html + '</div>';
+    }
+
+    function indexAllDocs() {
+        if (indexBusy) { return; }
+        if (!auth || typeof auth.docUrl !== 'function') { setFlash('الفهرسة متاحة في نسخة اللينك بس'); return; }
+        const todo = docsWithoutText();
+        if (!todo.length) { setFlash('كل المستندات متفهرسة بالفعل'); return; }
+        indexBusy = true;
+        let indexed = 0;
+        let empty = 0;
+        let failed = 0;
+        const step = (i) => {
+            if (i >= todo.length) { return Promise.resolve(); }
+            const f = todo[i];
+            setFlash('بفهرس: ' + (i + 1) + ' من ' + todo.length + ' — ' + (f.name || 'ملف'));
+            return auth.docUrl(f.path).then((u) => fetch(u)).then((r) => r.blob()).then((b) => indexDoc(f, b)).then((r) => {
+                if (r && r.text) { indexed += 1; } else { empty += 1; }
+            }).catch(() => { failed += 1; }).then(() => { save(); return step(i + 1); });
+        };
+        step(0).then(() => {
+            indexBusy = false;
+            render();
+            setFlash('خلصت: ' + indexed + ' مستند اتقرأ نصه، ' + empty + ' مفيش فيهم نص، ' + failed + ' فشل');
+        });
+    }
+
     function viewDocs() {
         let html = '<div class="law-head"><h2>المستندات والملاحظات</h2>' + btn('ضيف', 'new', { kind: 'note' }, 'law-btn--primary law-btn--sm') + '</div>';
         if (form && form.kind === 'note') html += noteForm();
         if (isAdminUser()) html += quarantinePanel();
+        if (isAdminUser()) html += indexPanel();
         if (can('documents')) html += ocrPanel();
         if (canUploadDocs()) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>ارفع مستند</h2><span class="law-head-note">صور أو PDF لحد ' + MAX_DOC_MB + ' ميجا</span></div>'
@@ -6783,7 +6829,11 @@ function createApp(root, options) {
                 const inText = !!(f.text && hit(f.text));
                 return {
                     kind: 'file', id: f.id, view: 'docs', title: f.name,
-                    meta: inText ? 'من نص المستند' : (f.scanned ? 'مستند مصور — مش ممكن البحث جواه' : 'من اسم الملف'),
+                    meta: inText
+                        ? (f.textSource === 'ocr'
+                            ? 'من نص مقروء بالـ OCR' + (f.ocrConfidence ? ' (ثقة ' + f.ocrConfidence + '٪)' : '')
+                            : (f.textApprox ? 'من نص المستند (مستخرج تقديري — ممكن يكون فيه أخطاء)' : 'من نص المستند'))
+                        : (f.scanned ? 'مستند مصور — مفيش نص متقرأ، البحث جواه مش هيشتغل' : 'من اسم الملف'),
                     why: inText ? snip(f.text) : '',
                 };
             })]);
@@ -6886,6 +6936,21 @@ function createApp(root, options) {
         });
         return pdfJsPromise;
     }
+    function fixArabicVisual(src) {
+        // Each glyph is expanded to its base letters first and kept as one unit, so a ligature
+        // (lam-alef and the like) stays in one piece when the visual order is reversed.
+        const fixLine = (line) => {
+            const toks = String(line || '').split(' ').filter((t) => t.length);
+            const words = toks.map((w) => {
+                const units = [];
+                for (const ch of w) { units.push(ch.normalize('NFKC')); }
+                return units.reverse().join('');
+            });
+            return words.reverse().join(' ');
+        };
+        return String(src || '').split('\n').map(fixLine).join('\n');
+    }
+
     function pdfText(arrayBuffer) {
         return loadPdfJs().then((lib) => lib.getDocument({ data: arrayBuffer }).promise).then((doc) => {
             const maxPages = Math.min(doc.numPages, 15);
@@ -6896,11 +6961,21 @@ function createApp(root, options) {
                 const pageNo = i;
                 i += 1;
                 return doc.getPage(pageNo).then((pg) => pg.getTextContent()).then((tc) => {
-                    parts.push((tc.items || []).map((it) => it.str || '').join(' '));
+                    let line = '';
+                    (tc.items || []).forEach((it) => { line += (it.str || '') + (it.hasEOL ? '\n' : ''); });
+                    parts.push(line);
                     return step();
                 });
             };
-            return step().then(() => ({ pages: doc.numPages, text: parts.join('\n').replace(/\s+/g, ' ').trim().slice(0, 20000) }));
+            return step().then(() => {
+                let text = parts.join('\n').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+                // Arabic PDFs made by common tools hand back presentation-form glyphs in visual order.
+                // That order cannot be restored reliably by string surgery, so flag it: the caller
+                // reads those pages with OCR instead, and this text is only a fallback.
+                const visual = /[\uFB50-\uFEFF]/.test(text);
+                if (visual) { text = fixArabicVisual(text); }
+                return { pages: doc.numPages, text: text.slice(0, 20000), visual: visual };
+            });
         });
     }
     function isPdfFile(f) {
@@ -6909,19 +6984,100 @@ function createApp(root, options) {
     function applyPdfText(rec, out) {
         rec.text = (out && out.text) || '';
         rec.textPages = (out && out.pages) || 0;
+        rec.textSource = rec.text ? 'pdf' : 'none';
+        rec.ocrConfidence = null;
         rec.scanned = !rec.text;
         rec.textAt = new Date().toISOString();
+    }
+
+    /* ---- index a document's text for search: PDF text layer first, then OCR for images and scans ---- */
+    function ocrBytes(bytes) {
+        return Promise.all([loadOcrLib(), loadOcrModel()]).then((r) => {
+            const T = r[0];
+            return T.createWorker('ara', 1, {
+                workerPath: '2-ocr-worker.min.js', corePath: './', langPath: './no-lang-fetch',
+                cachePath: OCR_CACHE_PATH, workerBlobURL: false, gzip: false,
+            });
+        }).then((w) => w.recognize(new Uint8Array(bytes)).then((res) => {
+            const text = String((res && res.data && res.data.text) || '').trim();
+            const conf = Math.round((res && res.data && res.data.confidence) || 0);
+            return w.terminate().then(() => ({ text: text, conf: conf }));
+        }));
+    }
+
+    function pdfPagesToPng(arrayBuffer, maxPages) {
+        return loadPdfJs().then((lib) => lib.getDocument({ data: arrayBuffer }).promise).then((doc) => {
+            const n = Math.min(doc.numPages, maxPages || 3);
+            const out = [];
+            let i = 1;
+            const step = () => {
+                if (i > n) { return Promise.resolve(out); }
+                const pageNo = i;
+                i += 1;
+                return doc.getPage(pageNo).then((pg) => {
+                    const vp = pg.getViewport({ scale: 2 });
+                    const cv = document.createElement('canvas');
+                    cv.width = vp.width; cv.height = vp.height;
+                    return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise
+                        .then(() => new Promise((res) => cv.toBlob((b) => res(b), 'image/png')))
+                        .then((blob) => (blob ? blob.arrayBuffer().then((ab) => { out.push(new Uint8Array(ab)); }) : null))
+                        .then(step);
+                });
+            };
+            return step();
+        });
+    }
+
+    function indexDoc(rec, blob) {
+        if (!rec || !blob) { return Promise.resolve(null); }
+        const pdf = isPdfFile({ name: rec.name, mime: rec.mime || blob.type });
+        return blob.arrayBuffer().then((ab) => {
+            if (!pdf) {
+                return ocrBytes(ab).then((o) => ({ text: o.text, pages: 1, source: o.text ? 'ocr' : 'none', conf: o.text ? o.conf : null }));
+            }
+            return pdfText(ab).then((out) => {
+                if (out.text && !out.visual) { return { text: out.text, pages: out.pages, source: 'pdf', conf: null }; }
+                return pdfPagesToPng(ab, 3).catch(() => []).then((pages) => {
+                    if (!pages.length) { return { text: out.text || '', pages: out.pages, source: out.text ? 'pdf' : 'none', conf: null }; }
+                    let acc = '';
+                    const confs = [];
+                    const step = (i) => {
+                        if (i >= pages.length) { return Promise.resolve(); }
+                        return ocrBytes(pages[i]).then((o) => {
+                            if (o.text) { acc += (acc ? '\n' : '') + o.text; confs.push(o.conf); }
+                        }).then(() => step(i + 1));
+                    };
+                    return step(0).catch(() => {}).then(() => ({
+                        text: acc.trim() || out.text || '', pages: out.pages,
+                        source: acc.trim() ? 'ocr' : (out.text ? 'pdf' : 'none'),
+                        conf: confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : null,
+                        approx: !acc.trim() && !!out.text && !!out.visual,
+                    }));
+                });
+            });
+        }).then((r) => {
+            rec.text = r.text || '';
+            rec.textPages = r.pages || 0;
+            rec.textSource = r.source;
+            rec.ocrConfidence = r.conf;
+            rec.textApprox = !!r.approx;
+            rec.scanned = !r.text;
+            rec.textAt = new Date().toISOString();
+            return r;
+        });
     }
     function readFileText(fileId) {
         const f = (db.files || []).find((x) => x.id === fileId);
         if (!f) { return Promise.resolve(); }
         if (!auth || typeof auth.docUrl !== 'function') { setFlash('قراءة نص المستند متاحة في نسخة اللينك بس'); return Promise.resolve(); }
         setFlash('بقرأ نص المستند...');
-        return auth.docUrl(f.path).then((u) => fetch(u)).then((r) => r.arrayBuffer()).then(pdfText).then((out) => {
-            applyPdfText(f, out);
+        return auth.docUrl(f.path).then((u) => fetch(u)).then((r) => r.blob()).then((blob) => indexDoc(f, blob)).then((out) => {
             save();
             render();
-            setFlash(out.text ? 'نص المستند اتقرأ — تقدر تدوّر جواه' : 'المستند ده صور مش نص، فمش ممكن البحث جواه');
+            if (!out || !out.text) { setFlash('مفيش نص اتقرأ من المستند ده — البحث جواه مش هيلاقي حاجة.'); return; }
+            setFlash(out.source === 'ocr'
+                ? 'نص المستند اتقرأ بالـ OCR (ثقة ' + (out.conf || 0) + '٪) — راجع النص قبل الاعتماد عليه'
+                : 'نص المستند اتقرأ — تقدر تدوّر جواه');
         }).catch(() => { setFlash('مش قادر أقرا نص المستند دلوقتي. اتأكد من النت وجرّب تاني.'); });
     }
 
@@ -8137,6 +8293,8 @@ function createApp(root, options) {
             setFlash('اختار الملف الجديد من «الملف» تحت — هيتسجل كنسخة جديدة والقديمة تفضل محفوظة');
         } else if (act === 'doc-text') {
             readFileText(data.id);
+        } else if (act === 'doc-index-all') {
+            indexAllDocs();
         } else if (act === 'client-debt') {
             search.clientDebt = (data.id && can('fees')) ? '1' : ''; render();
         } else if (act === 'client-doc') {
