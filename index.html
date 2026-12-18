@@ -923,7 +923,7 @@ function dmy(v) {
 }
 
 function dmyToISO(v) {
-    const s = String(v || '').trim();
+    const s = normDigits(String(v || '').trim());
     const m = s.match(/^(\d{1,2})\s*[\/\-\.]\s*(\d{1,2})\s*[\/\-\.]\s*(\d{2,4})$/);
     if (!m) { return s; }
     const d = Number(m[1]);
@@ -980,10 +980,41 @@ function sevOf(isoStr) {
     return 'far';
 }
 
+function normDigits(v) {
+    return String(v == null ? '' : v)
+        .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+        .replace(/[\u066B]/g, '.')
+        .replace(/[\u066C]/g, '')
+        .replace(/[\u060C]/g, ',');
+}
+
 function num(v) {
-    const n = Number(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
+    const n = Number(normDigits(v).replace(/[^\d.\-]/g, ''));
     return isFinite(n) ? n : 0;
 }
+
+/* Phase Zero item 5: Arabic-Indic digits and the Arabic decimal separator are
+   accepted everywhere a number is typed, and normalised to ASCII on blur so the
+   value shown is exactly the value stored. */
+(function () {
+    function fix(el) {
+        if (!el || typeof el.value !== 'string' || !el.value) return;
+        if (!/[\u0660-\u0669\u06F0-\u06F9\u066B\u066C]/.test(el.value)) return;
+        const start = el.selectionStart, end = el.selectionEnd;
+        el.value = normDigits(el.value);
+        try { if (start != null) el.setSelectionRange(start, end); } catch (e) { /* ignore */ }
+        try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* ignore */ }
+    }
+    document.addEventListener('blur', function (e) {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) fix(t);
+    }, true);
+    document.addEventListener('change', function (e) {
+        const t = e.target;
+        if (t && t.tagName === 'INPUT') fix(t);
+    }, true);
+})();
 
 function money(n) {
     const v = Math.round(num(n) * 100) / 100;
@@ -1275,13 +1306,78 @@ function createApp(root, options) {
 
     function save() {
         try {
-            if (opts.save) opts.save(db);
+            const out = opts.save ? opts.save(db) : null;
+            if (out && typeof out.then === 'function') {
+                lastSave = 'بيتحفظ…';
+                render();
+                out.then(function (res) {
+                    persistOk = true;
+                    const t = (res && (res.saved_at || res.updated_at)) ? new Date(res.saved_at || res.updated_at) : new Date();
+                    lastSave = 'اتحفظ على السيرفر ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + ':' + pad2(t.getSeconds());
+                    hideConflict();
+                    render();
+                }).catch(function (e) {
+                    persistOk = false;
+                    if (e && e.status === 409) {
+                        lastSave = 'في تعديل أحدث من جهاز تاني';
+                        showConflict(e.body || {});
+                    } else {
+                        lastSave = 'مقدرتش أحفظ: ' + (e && e.message ? e.message : 'خطأ غير معروف');
+                        setFlash(lastSave);
+                    }
+                    render();
+                });
+                return;
+            }
             persistOk = true;
             lastSave = 'اتحفظ ' + clock();
         } catch (e) {
             persistOk = false;
             lastSave = 'مقدرتش أحفظ: ' + (e && e.message ? e.message : 'خطأ غير معروف');
         }
+    }
+
+    function hideConflict() {
+        const el = document.getElementById('law-conflict');
+        if (el) el.remove();
+    }
+
+    function showConflict(info) {
+        hideConflict();
+        const el = document.createElement('div');
+        el.id = 'law-conflict';
+        el.dir = 'rtl';
+        el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#7a1f1f;color:#fff;padding:12px 14px;border-radius:12px;font:14px/1.7 system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+        const p = document.createElement('div');
+        p.textContent = 'في تعديل أحدث اتحفظ من جهاز تاني (نسخة ' + (info.version != null ? info.version : '?') + '). تعديلك لسه على الشاشة وما اتحفظش.';
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap';
+        const b1 = document.createElement('button');
+        b1.textContent = 'حمّل آخر نسخة من السيرفر';
+        b1.style.cssText = 'flex:1;min-width:150px;padding:8px 10px;border:0;border-radius:8px;background:#fff;color:#7a1f1f;font:inherit;font-weight:600';
+        b1.onclick = function () { window.location.reload(); };
+        const b2 = document.createElement('button');
+        b2.textContent = 'احفظ نسختي فوقها';
+        b2.style.cssText = 'flex:1;min-width:150px;padding:8px 10px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;font:inherit';
+        b2.onclick = function () {
+            hideConflict();
+            try {
+                const out = opts.save ? opts.save(db, { force: true }) : null;
+                if (out && typeof out.then === 'function') {
+                    lastSave = 'بيتحفظ…';
+                    render();
+                    out.then(function () { lastSave = 'اتحفظ على السيرفر ' + clock(); render(); })
+                       .catch(function (e) { lastSave = 'مقدرتش أحفظ: ' + (e && e.message ? e.message : 'خطأ'); render(); });
+                }
+            } catch (e) { /* ignore */ }
+        };
+        const b3 = document.createElement('button');
+        b3.textContent = 'إلغاء';
+        b3.style.cssText = 'padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#fff;font:inherit;opacity:.85';
+        b3.onclick = hideConflict;
+        row.appendChild(b1); row.appendChild(b2); row.appendChild(b3);
+        el.appendChild(p); el.appendChild(row);
+        document.body.appendChild(el);
     }
 
     function setFlash(msg) {
@@ -1338,6 +1434,10 @@ function createApp(root, options) {
         s.status = att === 'اتأجلت' ? 'postponed' : 'done';
         if (att === 'اتأجلت') { s.postponedAt = nowIso; }
         const nextDate = dmyToISO(String(v.nextDate || '').trim());
+        if (att === 'اتأجلت' && !nextDate) {
+            setFlash('التأجيل لازم يكون معاه الميعاد الجديد اللي المحكمة حددته — اكتب التاريخ الأول');
+            return false;
+        }
         if (nextDate) {
             const existing = sessionNext(s);
             if (existing) {
@@ -8190,10 +8290,24 @@ function createApp(root, options) {
   var root = document.getElementById('root');
   var gate = document.getElementById('law-gate');
   var msg = document.getElementById('law-gate-msg');
-  var app = null, saveTimer = null, initial = null, members = [];
+  var app = null, saveTimer = null, initial = null, members = [], stateVersion = null;
 
   function session() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
-  function setSession(s) { try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+  var MAX_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+  function setSession(s) {
+    try {
+      if (s) {
+        // Stamp the moment this browser signed in and keep it across token refreshes,
+        // so a stored session cannot live forever (server-side session limits are a paid plan feature).
+        if (!s.loginAt) {
+          var prev = null;
+          try { prev = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { prev = null; }
+          s.loginAt = (prev && prev.loginAt) || Date.now();
+        }
+        localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      } else { localStorage.removeItem(SESSION_KEY); }
+    } catch (e) {}
+  }
   function hdrs(tok) { return { apikey: KEY, Authorization: 'Bearer ' + (tok || KEY), 'Content-Type': 'application/json' }; }
   function showGate(text) { gate.style.display = 'block'; document.body.classList.remove('law-signed'); msg.textContent = text || ''; }
   function hideGate() { gate.style.display = 'none'; document.body.classList.add('law-signed'); }
@@ -8232,16 +8346,29 @@ function createApp(root, options) {
       body: JSON.stringify(payload)
     }).then(function (r) {
       return r.json().then(function (j) {
-        if (!r.ok) { throw new Error((j && j.error) || 'office_api'); }
+        if (!r.ok) {
+          var err = new Error((j && j.error) || 'office_api');
+          err.status = r.status;
+          err.body = j || {};
+          throw err;
+        }
         return j;
       });
     });
   }
   function loadDoc(s) {
-    return officeApi(s, { action: 'load' }).then(function (j) { return (j && j.doc) || null; });
+    return officeApi(s, { action: 'load' }).then(function (j) {
+      stateVersion = (j && typeof j.version === 'number') ? j.version : null;
+      return (j && j.doc) || null;
+    });
   }
-  function saveDoc(s, doc) {
-    return officeApi(s, { action: 'save', doc: doc });
+  function saveDoc(s, doc, force) {
+    var payload = { action: 'save', doc: doc };
+    if (!force && stateVersion !== null) payload.version = stateVersion;
+    return officeApi(s, payload).then(function (j) {
+      if (j && typeof j.version === 'number') stateVersion = j.version;
+      return j;
+    });
   }
   function portalRpc(s, name, body) {
     return fetch(SUPA + '/rest/v1/rpc/' + name, {
@@ -8351,9 +8478,14 @@ function createApp(root, options) {
       canPersist: true,
       auth: auth,
       load: function () { return initial || {}; },
-      save: function (db) {
+      save: function (db, opts2) {
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(function () { saveDoc(s, db); }, 600);
+        var force = !!(opts2 && opts2.force);
+        return new Promise(function (resolve, reject) {
+          saveTimer = setTimeout(function () {
+            saveDoc(s, db, force).then(resolve, reject);
+          }, 600);
+        });
       }
     });
     window.lawApp = app;
@@ -8391,6 +8523,12 @@ function createApp(root, options) {
     (sessionOk(s) ? Promise.resolve(s) : refreshSession(s).then(function (n) { if (n) setSession(n); return n; }))
       .then(function (x) {
         if (!x) { setSession(null); gateClean(); return null; }
+        if (x.loginAt && (Date.now() - x.loginAt) > MAX_SESSION_MS) {
+          setSession(null);
+          gateClean();
+          showGate('خلصت مدة الجلسة (30 يوم). سجّل دخول تاني.');
+          return null;
+        }
         sess = x;
         return Promise.all([
           loadMember(x),
@@ -9088,7 +9226,7 @@ textarea.law-input{height:auto; padding:8px 10px}
   var root = null;
 
   /* ---------- helpers ---------- */
-  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function num(v) { var n = Number(normDigits(v).replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; }
   function money(n) { return num(n).toLocaleString('en-US'); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
