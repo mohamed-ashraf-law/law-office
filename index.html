@@ -1739,7 +1739,7 @@ function createApp(root, options) {
         });
     }
 
-    const ADMIN_ONLY_ACTS = ['edit', 'del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive'];
+    const ADMIN_ONLY_ACTS = ['del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive'];
 
     function isAdminUser() {
         return !auth || auth.role === 'admin';
