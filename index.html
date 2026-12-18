@@ -1906,6 +1906,7 @@ function createApp(root, options) {
         ['companies', 'الشركات التجارية', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
+        ['perf', 'الأداء', 'team'],
         ['team', 'الحسابات', 'team'],
         ['office', 'بيانات المكتب', 'team'],
         ['backup', 'نسخة احتياطية', 'backup'],
@@ -1971,7 +1972,7 @@ function createApp(root, options) {
     }
 
     function visibleTabs() {
-        return TABS.filter((t) => (t[0] === 'home' ? can('dashboard') : ((t[0] === 'team' || t[0] === 'log' || t[0] === 'alerts') ? !!(auth && auth.role === 'admin') : can(t[2]))));
+        return TABS.filter((t) => (t[0] === 'home' ? can('dashboard') : ((t[0] === 'team' || t[0] === 'log' || t[0] === 'alerts' || t[0] === 'perf') ? !!(auth && auth.role === 'admin') : can(t[2]))));
     }
 
     function navBar() {
@@ -2353,6 +2354,7 @@ function createApp(root, options) {
         if (view === 'postponed') return viewPostponed();
         if (view === 'fees') return viewFees();
         if (view === 'accounts') return viewAccounts();
+        if (view === 'perf') return viewPerformance();
         if (view === 'cash') return viewCash();
         if (view === 'installments') return viewInstallments();
         if (view === 'docs') return viewDocs();
@@ -6647,6 +6649,43 @@ function createApp(root, options) {
         document.body.appendChild(a);
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
+    function perfRows(ym) {
+        const map = {};
+        const rows = (db.log || []).filter((r) => r && inMonth(String(r.at || '').slice(0, 10), ym));
+        rows.forEach((r) => {
+            const k = String(r.by || 'غير معروف');
+            const m = map[k] || (map[k] = { by: k, payments: 0, sessions: 0, cases: 0, tasks: 0, edits: 0, total: 0, last: '' });
+            m.total += 1;
+            if (r.action === 'add' && r.kind === 'payment') { m.payments += 1; }
+            if (r.action === 'add' && r.kind === 'session') { m.sessions += 1; }
+            if (r.action === 'add' && r.kind === 'case') { m.cases += 1; }
+            if (r.kind === 'task') { m.tasks += 1; }
+            if (r.action === 'edit') { m.edits += 1; }
+            const at = String(r.at || '');
+            if (at > m.last) { m.last = at; }
+        });
+        return Object.keys(map).map((k) => map[k]).sort((a, b) => b.total - a.total);
+    }
+
+    function viewPerformance() {
+        const ym = reportMonth;
+        const rows = perfRows(ym);
+        let html = '<div class="law-head"><h2>أداء الفريق</h2><span class="law-head-note">' + esc(monthLabel(ym)) + '</span></div>';
+        html += '<div class="law-actions">'
+            + btn('الشهر اللي فات', 'report-month', { id: shiftMonth(ym, -1) }, 'law-btn--quiet law-btn--sm')
+            + btn('الشهر ده', 'report-month', { id: todayISO().slice(0, 7) }, 'law-btn--sm')
+            + btn('الشهر الجاي', 'report-month', { id: shiftMonth(ym, 1) }, 'law-btn--quiet law-btn--sm')
+            + '</div>';
+        if (!rows.length) { return html + '<div class="law-empty">مفيش حركة مسجلة الشهر ده.</div>'; }
+        html += '<div class="law-section">' + rows.map((r) => '<div class="law-row"><div class="law-row-main">'
+            + '<div class="law-name">' + esc(r.by) + '</div>'
+            + '<div class="law-meta">دفعات ' + r.payments + ' · جلسات ' + r.sessions + ' · قضايا ' + r.cases + ' · مهام ' + r.tasks + ' · تعديلات ' + r.edits + '</div>'
+            + (r.last ? '<div class="law-meta">آخر نشاط: ' + esc(fmtShort(String(r.last).slice(0, 10))) + '</div>' : '')
+            + '</div><div class="law-row-side"><span class="law-badge">' + r.total + ' حركة</span></div></div>').join('') + '</div>';
+        html += '<div class="law-head-note">الأرقام محسوبة من سجل الحركات داخل البرنامج، يعني بتشمل اللي اتسجل من البرنامج بس.</div>';
+        return html;
     }
 
     function viewReports() {
