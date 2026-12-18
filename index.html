@@ -3960,6 +3960,7 @@ function createApp(root, options) {
             + field('stage', 'مرحلة القضية', c.stage || '', { type: 'select', options: [{ value: '', label: 'بدون مرحلة' }].concat(optionsOf(CASE_STAGES)) })
             + field('appealNo', 'رقم الاستئناف', c.appealNo, { placeholder: 'مثال: 1234 لسنة 2026' })
             + field('appealDate', 'تاريخ حكم أول درجة', c.appealDate, { type: 'date' })
+            + field('appealDeadline', 'آخر ميعاد للاستئناف (يتكتب يدوي)', c.appealDeadline, { type: 'date' })
             + field('appealCourt', 'محكمة الاستئناف', c.appealCourt)
             + field('cassationNo', 'رقم الطعن بالنقض', c.cassationNo)
             + field('cassationDate', 'تاريخ الطعن', c.cassationDate, { type: 'date' })
@@ -7158,6 +7159,22 @@ function createApp(root, options) {
             if (view === 'alerts') { render(); }
         });
     }
+    function daysToDate(iso) {
+        const d = String(iso || '').slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { return null; }
+        const t = Date.parse(d + 'T00:00:00');
+        const n = Date.parse(todayISO() + 'T00:00:00');
+        if (isNaN(t) || isNaN(n)) { return null; }
+        return Math.round((t - n) / 86400000);
+    }
+
+    function appealWatch() {
+        return (db.cases || []).filter((c) => c && c.appealDeadline && String(c.status || '') !== 'مغلقة')
+            .map((c) => ({ c: c, left: daysToDate(c.appealDeadline) }))
+            .filter((x) => x.left !== null && x.left <= 30)
+            .sort((a, b) => a.left - b.left);
+    }
+
     function viewAlerts() {
         if (alertsData === null) {
             return '<div class="law-head"><h2>التنبيهات</h2></div><div class="law-empty">بجيب التنبيهات...</div>';
@@ -7170,6 +7187,18 @@ function createApp(root, options) {
             + btn('تحديث', 'alerts-refresh', {}, 'law-btn--quiet law-btn--sm')
             + (fresh ? btn('علّم الكل كمقروء', 'alerts-seen', {}, 'law-btn--quiet law-btn--sm') : '')
             + '</div></div>';
+        const watch = appealWatch();
+        if (watch.length) {
+            html += '<div class="law-section"><div class="law-head"><h2>مواعيد استئناف قريبة</h2><span class="law-head-note">' + watch.length + '</span></div>'
+                + watch.map(function (w) {
+                    const left = w.left;
+                    const when = left < 0 ? 'فات الميعاد بـ' + Math.abs(left) + ' يوم' : (left === 0 ? 'الميعاد النهارده' : 'باقي ' + left + ' يوم');
+                    return '<div class="law-row"><div class="law-row-main">'
+                        + '<div class="law-name">' + esc(caseLabel(w.c)) + '</div>'
+                        + '<div class="law-meta">آخر ميعاد: ' + esc(fmtShort(w.c.appealDeadline)) + ' · ' + esc(when) + '</div>'
+                        + '</div><div class="law-row-side"><span class="law-badge' + (left <= 7 ? ' law-badge--open' : '') + '">' + esc(when) + '</span></div></div>';
+                }).join('') + '</div>';
+        }
         html += list.length ? list.map(function (a) {
             const d = a.at ? String(a.at).slice(0, 16).replace('T', ' ') : '';
             const plain = a.kind === 'push_delivery_missing'
@@ -7375,7 +7404,7 @@ function createApp(root, options) {
                 number: v.number || '', court: v.court || '', type: v.type || 'مدني', clientId: v.clientId || '',
                 opponent: v.opponent || '', status: nextStatus, stage: v.stage || '', branch: v.branch || '', fee: num(v.fee), openedAt: v.openedAt || '', notes: v.notes || '',
                 lawyerId: v.lawyerId || '', closedAt: closedAt,
-                appealNo: v.appealNo || '', appealDate: v.appealDate || '', appealCourt: v.appealCourt || '',
+                appealNo: v.appealNo || '', appealDate: v.appealDate || '', appealDeadline: v.appealDeadline || '', appealCourt: v.appealCourt || '',
                 cassationNo: v.cassationNo || '', cassationDate: v.cassationDate || '',
                 execNo: v.execNo || '', execDate: v.execDate || '', parentCaseId: v.parentCaseId || '',
             });
