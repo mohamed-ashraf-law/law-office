@@ -5268,6 +5268,31 @@ function createApp(root, options) {
         return html;
     }
 
+    function nextReceiptNo() {
+        const rows = Array.isArray(db.receipts) ? db.receipts : [];
+        return rows.reduce((m, r) => Math.max(m, Number(r.number) || 0), 0) + 1;
+    }
+
+    function receiptOf(paymentId) {
+        return (Array.isArray(db.receipts) ? db.receipts : []).find((r) => r && r.paymentId === paymentId) || null;
+    }
+
+    function issueReceipt(p) {
+        if (!Array.isArray(db.receipts)) { db.receipts = []; }
+        const ex = receiptOf(p.id);
+        if (ex) { return ex; }
+        const c = caseById(p.caseId) || {};
+        const rec = {
+            id: uid('rcpt'), number: nextReceiptNo(), paymentId: p.id,
+            caseId: p.caseId || '', clientId: c.clientId || '',
+            amount: Number(p.amount) || 0, date: p.date || todayISO(),
+            method: p.method || 'كاش', createdAt: new Date().toISOString(), by: logWho(),
+        };
+        db.receipts.push(rec);
+        logAdd('add', 'receipt', 'إيصال رقم ' + rec.number + ' — ' + money(rec.amount));
+        return rec;
+    }
+
     function cashForm() {
         const id = form && form.kind === 'cash' && form.id ? form.id : '';
         const r = id ? ((db.cash || []).find((x) => x.id === id) || {}) : {};
@@ -5366,6 +5391,8 @@ function createApp(root, options) {
                     + '<div class="law-meta">' + esc(c ? caseLabel(c) : 'بدون قضية') + (p.date ? ' · ' + esc(fmtShort(p.date)) : '') + ' · ' + esc(p.method || 'كاش') + (p.note ? ' · ' + esc(p.note) : '') + '</div>'
                     + '</div>'
                     + (del ? deleteBar('payment', p.id, 'هتتشال الدفعة من حساب الأتعاب.') : '<div class="law-row-side law-act-grid">'
+                        + (receiptOf(p.id) ? '<span class="law-meta">إيصال رقم ' + esc(String(receiptOf(p.id).number)) + '</span>'
+                                            : btn('إيصال', 'receipt', { id: p.id }, 'law-btn--quiet'))
                         + btn('تعديل', 'edit', { kind: 'payment', id: p.id }, 'law-btn--quiet')
                         + btn('حذف', 'del', { kind: 'payment', id: p.id }, 'law-btn--quiet') + '</div>')
                     + '</div>';
@@ -7769,6 +7796,13 @@ function createApp(root, options) {
             if (window.lawInstall && window.lawInstall.prompt) { window.lawInstall.prompt(); }
         } else if (act === 'chart-range') {
             chartRange = data.preset === '12' ? 12 : 6; render();
+        } else if (act === 'receipt') {
+            const p = (db.payments || []).find((x) => x && x.id === data.id);
+            if (p) {
+                const rec = issueReceipt(p);
+                save(); render();
+                setFlash('إيصال رقم ' + rec.number);
+            }
         } else if (act === 'inst-pay' || act === 'inst-unpay') {
             const row = (db.installments || []).find((x) => x && x.id === data.id);
             if (row) {
