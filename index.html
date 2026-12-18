@@ -1891,6 +1891,7 @@ function createApp(root, options) {
         ['fees', 'الأتعاب', 'fees'],
         ['accounts', 'الحساب', 'fees'],
         ['cash', 'الخزينة', 'fees'],
+        ['installments', 'الأقساط', 'fees'],
         ['docs', 'المستندات', 'documents'],
         ['templates', 'الصياغة', 'templates'],
         ['assist', 'المساعد', 'assistant'],
@@ -2353,6 +2354,7 @@ function createApp(root, options) {
         if (view === 'fees') return viewFees();
         if (view === 'accounts') return viewAccounts();
         if (view === 'cash') return viewCash();
+        if (view === 'installments') return viewInstallments();
         if (view === 'docs') return viewDocs();
         if (view === 'templates') return viewTemplates();
         if (view === 'assist') return viewAssist();
@@ -5212,6 +5214,60 @@ function createApp(root, options) {
             + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
     }
 
+    function instForm() {
+        const id = form && form.kind === 'inst' && form.id ? form.id : '';
+        const r = id ? ((db.installments || []).find((x) => x.id === id) || {}) : {};
+        const preset = form && form.preset ? form.preset : (r.caseId || '');
+        return '<form class="law-form" data-form="inst" data-id="' + esc(id) + '">'
+            + '<div class="law-form-title">' + (id ? 'تعديل قسط' : 'قسط جديد') + '</div>'
+            + '<div class="law-grid">'
+            + caseSelect('caseId', preset, { wide: true, label: 'القضية', emptyLabel: 'اختار القضية' })
+            + field('amount', 'قيمة القسط (ج.م)', id ? String(r.amount || '') : '', { type: 'number', inputmode: 'numeric', required: true })
+            + field('dueDate', 'تاريخ الاستحقاق', r.dueDate || todayISO(), { type: 'date' })
+            + field('note', 'ملاحظة', r.note || '', { wide: true })
+            + '</div>'
+            + '<div class="law-form-foot">' + btn('حفظ', 'save', {}, 'law-btn--primary')
+            + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
+    }
+
+    function instOfCase(caseId) {
+        return (Array.isArray(db.installments) ? db.installments : []).filter((r) => r && r.caseId === caseId);
+    }
+
+    function viewInstallments() {
+        const rows = (Array.isArray(db.installments) ? db.installments : []).slice()
+            .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+        const today = todayISO();
+        const overdue = rows.filter((r) => !r.paid && String(r.dueDate || '') < today);
+        const upcoming = rows.filter((r) => !r.paid && String(r.dueDate || '') >= today);
+        const paid = rows.filter((r) => r.paid);
+        const sum = (list) => list.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+        let html = '<div class="law-head"><h2>الأقساط</h2><span class="law-head-note">' + rows.length + ' قسط</span>'
+            + btn('قسط جديد', 'new', { kind: 'inst' }, 'law-btn--primary law-btn--sm') + '</div>';
+        if (form && form.kind === 'inst') { html += instForm(); }
+        html += '<div class="law-kpis">'
+            + kpi('متأخر', money(sum(overdue)), overdue.length + ' قسط')
+            + kpi('قادم', money(sum(upcoming)), upcoming.length + ' قسط')
+            + kpi('مدفوع', money(sum(paid)), paid.length + ' قسط')
+            + '</div>';
+        html += '<div class="law-section"><div class="law-meta">كل قسط مربوط بقضية وله تاريخ استحقاق. القسط اللي تاريخه فات وما اتدفعش بيتحسب متأخر، وبيوصل تنبيه للمدير صباحاً.</div></div>';
+        html += rows.length ? rows.map((r) => {
+            const c = caseById(r.caseId);
+            const late = !r.paid && String(r.dueDate || '') < today;
+            return '<div class="law-row"><div class="law-row-main">'
+                + '<div class="law-row-title">' + money(Number(r.amount) || 0) + (c ? ' — ' + esc(caseLabel(c)) : '')
+                + (r.paid ? ' ' + badge('مدفوع', 'law-badge--done') : (late ? ' ' + badge('متأخر', 'law-badge--late') : '')) + '</div>'
+                + '<div class="law-meta">استحقاق ' + esc(fmtDate(r.dueDate || '')) + (r.note ? ' · ' + esc(r.note) : '') + '</div>'
+                + '</div><div class="law-row-side">'
+                + (r.paid ? btn('إلغاء الدفع', 'inst-unpay', { id: r.id }, 'law-btn--quiet law-btn--sm')
+                          : btn('تم الدفع', 'inst-pay', { id: r.id }, 'law-btn--quiet law-btn--sm'))
+                + btn('تعديل', 'edit', { kind: 'inst', id: r.id }, 'law-btn--quiet law-btn--sm')
+                + (isAdminUser() ? btn('حذف', 'del', { kind: 'inst', id: r.id }, 'law-btn--quiet law-btn--sm') : '')
+                + '</div></div>';
+        }).join('') : '<div class="law-empty">مفيش أقساط مسجلة. أضف قسط بقضية وتاريخ استحقاق.</div>';
+        return html;
+    }
+
     function cashForm() {
         const id = form && form.kind === 'cash' && form.id ? form.id : '';
         const r = id ? ((db.cash || []).find((x) => x.id === id) || {}) : {};
@@ -7241,6 +7297,15 @@ function createApp(root, options) {
                 name: v.name || '', phone: v.phone || '', email: v.email || '', address: v.address || '', notes: v.notes || '',
                 nationalId: v.nationalId || '', agreed: num(v.agreed), branch: v.branch || '',
             });
+        } else if (kind === 'inst') {
+            if (!Array.isArray(db.installments)) { db.installments = []; }
+            const amt = num(v.amount);
+            if (!(amt > 0)) { setFlash('اكتب مبلغ صحيح'); return; }
+            const iid = id || uid('inst');
+            const rec = { id: iid, caseId: v.caseId || '', amount: amt, dueDate: v.dueDate || todayISO(), note: v.note || '' };
+            const i = db.installments.findIndex((x) => x && x.id === iid);
+            if (i >= 0) { db.installments[i] = Object.assign({}, db.installments[i], rec); } else { db.installments.push(Object.assign({ paid: false, createdAt: new Date().toISOString() }, rec)); }
+            logAdd(i >= 0 ? 'edit' : 'add', 'inst', 'قسط ' + money(amt) + (rec.dueDate ? ' استحقاق ' + fmtDate(rec.dueDate) : ''));
         } else if (kind === 'cash') {
             if (!Array.isArray(db.cash)) { db.cash = []; }
             const amt = num(v.amount);
@@ -7704,6 +7769,14 @@ function createApp(root, options) {
             if (window.lawInstall && window.lawInstall.prompt) { window.lawInstall.prompt(); }
         } else if (act === 'chart-range') {
             chartRange = data.preset === '12' ? 12 : 6; render();
+        } else if (act === 'inst-pay' || act === 'inst-unpay') {
+            const row = (db.installments || []).find((x) => x && x.id === data.id);
+            if (row) {
+                row.paid = act === 'inst-pay';
+                row.paidAt = row.paid ? new Date().toISOString() : '';
+                logAdd('edit', 'inst', (row.paid ? 'دفع قسط ' : 'إلغاء دفع قسط ') + money(Number(row.amount) || 0));
+                save(); render(); setFlash(row.paid ? 'اتسجل مدفوع' : 'اتلغى الدفع');
+            }
         } else if (act === 'alerts-refresh') {
             alertsData = null; render();
         } else if (act === 'alerts-seen') {
