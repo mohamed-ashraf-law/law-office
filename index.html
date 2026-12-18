@@ -1897,6 +1897,7 @@ function createApp(root, options) {
         ['invoices', 'الفواتير', 'invoices'],
         ['reports', 'التقارير', 'reports'],
         ['log', 'سجل العمليات', 'reports'],
+        ['alerts', 'التنبيهات', 'team'],
         ['charts', 'رسوم بيانية', 'reports'],
         ['search', 'بحث', 'search'],
         ['procedures', 'الخطوات والإجراءات', 'procedures'],
@@ -1968,7 +1969,7 @@ function createApp(root, options) {
     }
 
     function visibleTabs() {
-        return TABS.filter((t) => (t[0] === 'home' ? can('dashboard') : ((t[0] === 'team' || t[0] === 'log') ? !!(auth && auth.role === 'admin') : can(t[2]))));
+        return TABS.filter((t) => (t[0] === 'home' ? can('dashboard') : ((t[0] === 'team' || t[0] === 'log' || t[0] === 'alerts') ? !!(auth && auth.role === 'admin') : can(t[2]))));
     }
 
     function navBar() {
@@ -2049,6 +2050,7 @@ function createApp(root, options) {
             + foot()
             + '</div>';
         if (view === 'templates') updateTplOutput();
+        if (view === 'alerts') ensureAlerts();
         syncNav();
     }
 
@@ -2356,6 +2358,7 @@ function createApp(root, options) {
         if (view === 'invoices') return viewInvoices();
         if (view === 'reports') return viewReports();
         if (view === 'log') return viewLog();
+        if (view === 'alerts') return viewAlerts();
         if (view === 'charts') return viewCharts();
         if (view === 'search') return viewSearch();
         if (view === 'procedures') return viewProcedures();
@@ -6922,6 +6925,103 @@ function createApp(root, options) {
         return html;
     }
 
+    /* ---- system alerts (admin only) ---- */
+    let alertsData = null;
+    let alertsBusy = false;
+    function alertKindLabel(k) {
+        const m = { push_delivery_failed: 'فشل إرسال إشعار', push_delivery_missing: 'إشعارات مش واصلة' };
+        return m[k] || k;
+    }
+    function ensureAlerts() {
+        if (alertsData !== null || alertsBusy) { return; }
+        alertsBusy = true;
+        window.lawSec.alerts().then(function (j) {
+            alertsData = Array.isArray(j) ? j : [];
+        }).catch(function () { alertsData = []; }).then(function () {
+            alertsBusy = false;
+            if (view === 'alerts') { render(); }
+        });
+    }
+    function viewAlerts() {
+        if (alertsData === null) {
+            return '<div class="law-head"><h2>التنبيهات</h2></div><div class="law-empty">بجيب التنبيهات...</div>';
+        }
+        const list = alertsData || [];
+        const fresh = list.filter((a) => !a.seen).length;
+        let html = '<div class="law-head"><h2>التنبيهات</h2><span class="law-head-note">' + list.length + ' تنبيه' + (fresh ? ' · ' + fresh + ' جديد' : '') + '</span></div>';
+        html += '<div class="law-section"><div class="law-meta">تنبيهات النظام: أي إشعار موبايل ما وصلش أو رجع بخطأ بيتسجل هنا. دي مش بيانات مكتب، والشاشة دي للمدير بس.</div>'
+            + '<div class="law-actions">'
+            + btn('تحديث', 'alerts-refresh', {}, 'law-btn--quiet law-btn--sm')
+            + (fresh ? btn('علّم الكل كمقروء', 'alerts-seen', {}, 'law-btn--quiet law-btn--sm') : '')
+            + '</div></div>';
+        html += list.length ? list.map(function (a) {
+            const d = a.at ? String(a.at).slice(0, 16).replace('T', ' ') : '';
+            const plain = a.kind === 'push_delivery_missing'
+                ? 'مفيش رد من خدمة الإشعارات في آخر فترة. يعني الإشعارات ممكن تكون مش واصلة للموبايل.'
+                : (a.kind === 'push_delivery_failed' ? 'خدمة الإشعارات رجّعت خطأ في محاولة إرسال.' : '');
+            return '<div class="law-section">'
+                + '<div class="law-meta">' + esc(alertKindLabel(a.kind)) + (a.seen ? '' : ' · جديد') + '</div>'
+                + '<div class="law-meta">' + esc(d) + '</div>'
+                + (plain ? '<div style="margin-top:6px">' + esc(plain) + '</div>' : '')
+                + '<div class="law-meta" style="margin-top:6px;word-break:break-word;font-size:11px">' + esc(a.detail || '') + '</div>'
+                + '</div>';
+        }).join('') : '<div class="law-empty">مفيش تنبيهات دلوقتي.</div>';
+        return html;
+    }
+
+    /* ---- forced password change on first sign-in (staff created by an admin) ---- */
+    window.lawForcePassword = maybeForcePasswordChange;
+    function maybeForcePasswordChange(s) {
+        window.lawSec.state(s).then(function (j) {
+            if (j && j.must_change) { showPasswordGate(s); }
+        }).catch(function () {});
+    }
+    function showPasswordGate(s) {
+        if (document.getElementById('law-pw-gate')) { return; }
+        const d = document.createElement('div');
+        d.id = 'law-pw-gate';
+        d.setAttribute('dir', 'rtl');
+        d.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+        d.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:inherit">'
+            + '<h3 style="margin:0 0 6px;font-size:18px">تعيين كلمة سر جديدة</h3>'
+            + '<div style="font-size:13px;color:#475569;margin-bottom:12px">الحساب ده اتفتح بكلمة سر مؤقتة. اختار كلمة سر جديدة قبل ما تكمل. مش مسموح تكرر كلمة سر استعملتها قبل كده.</div>'
+            + '<input id="law-pw1" type="password" placeholder="كلمة السر الجديدة" autocomplete="new-password" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px;font-size:15px" />'
+            + '<input id="law-pw2" type="password" placeholder="تأكيد كلمة السر" autocomplete="new-password" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px;font-size:15px" />'
+            + '<div id="law-pw-err" style="color:#b91c1c;font-size:13px;min-height:18px;margin-bottom:8px"></div>'
+            + '<button id="law-pw-go" type="button" style="width:100%;padding:12px;border:0;border-radius:10px;background:#0f172a;color:#fff;font-size:15px;cursor:pointer">حفظ وكمل</button>'
+            + '<button id="law-pw-later" type="button" style="width:100%;padding:10px;border:0;background:none;color:#64748b;font-size:13px;margin-top:6px;cursor:pointer">مش دلوقتي</button>'
+            + '</div>';
+        document.body.appendChild(d);
+        const go = document.getElementById('law-pw-go');
+        const err = document.getElementById('law-pw-err');
+        go.onclick = function () {
+            const p1 = (document.getElementById('law-pw1') || {}).value || '';
+            const p2 = (document.getElementById('law-pw2') || {}).value || '';
+            if (p1.length < 12) { err.textContent = 'كلمة السر لازم ١٢ حرف على الأقل.'; return; }
+            if (p1 !== p2) { err.textContent = 'الكلمتين مش زي بعض.'; return; }
+            go.disabled = true;
+            err.textContent = 'بتحقق...';
+            window.lawSec.reuse(s, p1).then(function (reused) {
+                if (reused === true) {
+                    err.textContent = 'كلمة السر دي استعملتها قبل كده. اختار واحدة جديدة.';
+                    go.disabled = false;
+                    return;
+                }
+                return window.lawSec.setPassword(s, p1).then(function () {
+                    return window.lawSec.clear(s);
+                }).then(function () {
+                    if (d.parentNode) { d.parentNode.removeChild(d); }
+                    setFlash('كلمة السر اتغيرت');
+                    render();
+                });
+            }).catch(function () {
+                err.textContent = 'ما قدرناش نحفظ كلمة السر. جرّب تاني.';
+                go.disabled = false;
+            });
+        };
+        document.getElementById('law-pw-later').onclick = function () { if (d.parentNode) { d.parentNode.removeChild(d); } };
+    }
+
     function viewBackup() {
         const json = JSON.stringify(db, null, 2);
         const size = (json.length / 1024).toFixed(1);
@@ -7512,6 +7612,12 @@ function createApp(root, options) {
             if (window.lawInstall && window.lawInstall.prompt) { window.lawInstall.prompt(); }
         } else if (act === 'chart-range') {
             chartRange = data.preset === '12' ? 12 : 6; render();
+        } else if (act === 'alerts-refresh') {
+            alertsData = null; render();
+        } else if (act === 'alerts-seen') {
+            window.lawSec.seen().then(function () {
+                alertsData = null; setFlash('اتعلّموا كمقروء'); render();
+            });
         } else if (act === 'log-clear') {
             logWhoFilter = ''; logKindFilter = ''; logFrom = ''; logTo = ''; render();
         } else if (act === 'docfilter') {
@@ -8382,6 +8488,40 @@ function createApp(root, options) {
       });
     });
   }
+  function lawSession() {
+    try { return JSON.parse(window.localStorage.getItem('law.session.v2') || 'null'); } catch (e) { return null; }
+  }
+  window.lawSec = {
+    state: function (s) { return portalRpc(s || lawSession(), 'my_security_state', {}); },
+    reuse: function (s, pw) { return portalRpc(s || lawSession(), 'password_reuse_check', { p_password: pw }); },
+    clear: function (s) { return portalRpc(s || lawSession(), 'clear_must_change_password', {}); },
+    alerts: function () { return portalRpc(lawSession(), 'alerts_list', { p_limit: 100 }); },
+    seen: function () { return portalRpc(lawSession(), 'alerts_mark_seen', {}); },
+    setPassword: function (s, pw) {
+      var sess = s || lawSession();
+      return fetch(SUPA + '/auth/v1/user', {
+        method: 'PUT',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw })
+      }).then(function (r) { if (!r.ok) { throw new Error('update_failed'); } return true; });
+    }
+  };
+
+  function lawCheckSecurity(delay) {
+    setTimeout(function () {
+      try {
+        var s0 = lawSession();
+        if (!s0 || !s0.access_token) { return; }
+        if (document.getElementById('law-pw-gate')) { return; }
+        window.lawSec.state(s0).then(function (j) {
+          if (j && j.must_change) { window.lawForcePassword(s0); }
+        }).catch(function () {});
+      } catch (e) {}
+    }, delay || 1500);
+  }
+  lawCheckSecurity(1500);
+  lawCheckSecurity(6000);
+
   function adminCall(s, payload) {
     return fetch(SUPA + '/functions/v1/admin-users', {
       method: 'POST',
@@ -8394,6 +8534,7 @@ function createApp(root, options) {
     officeId = member.office_id || '';
     initial = doc;
     hideGate();
+    try { if (window.lawForcePassword) { window.lawForcePassword(s); } } catch (e) {}
     var auth = {
       role: member.role,
       userId: s.user.id,
