@@ -4408,6 +4408,7 @@ function createApp(root, options) {
         html += field('kind', 'نوع التوكيل', rec.kind || 'خاص', { type: 'select', options: optionsOf(POA_KINDS) });
         html += field('date', 'تاريخ التوكيل', rec.date || '', { type: 'date' });
         html += field('notary', 'مكتب التوثيق', rec.notary || '', { placeholder: 'مثلًا: توثيق الجيزة' });
+        html += field('expiry', 'تاريخ انتهاء التوكيل', rec.expiry || '', { type: 'date' });
         html += field('scope', 'نطاق التوكيل', rec.scope || '', { type: 'textarea', wide: true, rows: 2 });
         html += field('notes', 'ملاحظات', rec.notes || '', { type: 'textarea', wide: true, rows: 2 });
         html += '</div><div class="law-actions">' + btn('حفظ التوكيل', 'save', {}, 'law-btn--primary')
@@ -7200,6 +7201,7 @@ function createApp(root, options) {
                 const rec = {
                     id: pid, number: v.number || '', kind: v.kind || 'خاص', date: v.date || '',
                     scope: v.scope || '', notary: v.notary || '', notes: v.notes || '',
+                    expiry: v.expiry || '',
                 };
                 const i = cl.poas.findIndex((p) => p && p.id === pid);
                 if (i >= 0) { cl.poas[i] = Object.assign({}, cl.poas[i], rec); } else { cl.poas.push(rec); }
