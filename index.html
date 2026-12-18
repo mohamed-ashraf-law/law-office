@@ -7597,8 +7597,15 @@ function createApp(root, options) {
             if (window.lawPush) {
                 setFlash('بجهّز الإشعارات...');
                 window.lawPush.enable().then(function (r) {
-                    setFlash(r && r.ok ? 'الإشعارات اتفعّلت' : 'الإشعارات ما اتفعّلتش. جرّب من إعدادات المتصفح.');
-                    render();
+                    if (!(r && r.ok)) {
+                        setFlash('الإشعارات ما اتفعّلتش. جرّب من إعدادات المتصفح.');
+                        render();
+                        return;
+                    }
+                    window.lawPush.setSessions(true).then(function () {
+                        setFlash('الإشعارات اتفعّلت');
+                        render();
+                    });
                 });
             }
         } else if (act === 'notify-off') {
@@ -9036,37 +9043,54 @@ function createApp(root, options) {
       }).catch(function () { return false; });
   }
 
-  function pushSetTopics(on) {
+  function pushPatchTopic(topic, on) {
     if (!pushSupported()) { return Promise.resolve({ ok: false, reason: 'unsupported' }); }
-    if (typeof can === 'function' && !can('tasks')) { return Promise.resolve({ ok: false, reason: 'no-permission' }); }
     var s = session();
     if (!s || !s.user || !s.user.id) { return Promise.resolve({ ok: false, reason: 'no-session' }); }
     var uid = String(s.user.id);
-    return pushTaskAllowed(s, uid).then(function (allowed) {
-      if (!allowed) { return { ok: false, reason: 'no-permission' }; }
-      return pushOwnSub().then(function (sub) {
+    return pushOwnSub().then(function (sub) {
       if (!sub) { return { ok: false, reason: 'no-subscription' }; }
       var ep = String(sub.endpoint || '');
       if (!ep) { return { ok: false, reason: 'no-subscription' }; }
-      var url = SUPA + '/rest/v1/push_subs?endpoint=eq.' + encodeURIComponent(ep) + '&user_id=eq.' + encodeURIComponent(uid);
-      return fetch(url, {
-        method: 'PATCH',
-        headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-        body: JSON.stringify({ topics: on ? ['tasks'] : [] }),
-      }).then(function (r) {
-        if (!r.ok) { return { ok: false, reason: 'http-' + r.status }; }
-        return r.json().then(function (rows) {
-          if (!Array.isArray(rows) || rows.length !== 1) { return { ok: false, reason: 'not-own-row' }; }
-          var row = rows[0] || {};
-          if (String(row.user_id || '') !== uid || String(row.endpoint || '') !== ep) { return { ok: false, reason: 'not-own-row' }; }
-          var topics = Array.isArray(row.topics) ? row.topics : [];
-          var nowOn = (topics.indexOf('tasks') >= 0);
-          if (nowOn !== !!on) { return { ok: false, reason: 'not-saved' }; }
-          return { ok: true, on: nowOn, topics: topics };
+      var base = SUPA + '/rest/v1/push_subs?endpoint=eq.' + encodeURIComponent(ep) + '&user_id=eq.' + encodeURIComponent(uid);
+      return fetch(base + '&select=topics', { headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token } })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (rows) {
+          var cur = (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].topics)) ? rows[0].topics.slice() : [];
+          var next = cur.filter(function (t) { return t !== topic; });
+          if (on) { next.push(topic); }
+          return fetch(base, {
+            method: 'PATCH',
+            headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+            body: JSON.stringify({ topics: next }),
+          }).then(function (r2) {
+            if (!r2.ok) { return { ok: false, reason: 'http-' + r2.status }; }
+            return r2.json().then(function (rows2) {
+              if (!Array.isArray(rows2) || rows2.length !== 1) { return { ok: false, reason: 'not-own-row' }; }
+              var row = rows2[0] || {};
+              if (String(row.user_id || '') !== uid || String(row.endpoint || '') !== ep) { return { ok: false, reason: 'not-own-row' }; }
+              var topics = Array.isArray(row.topics) ? row.topics : [];
+              var nowOn = (topics.indexOf(topic) >= 0);
+              if (nowOn !== !!on) { return { ok: false, reason: 'not-saved' }; }
+              return { ok: true, on: nowOn, topics: topics };
+            });
+          });
         });
-      });
-      });
     }).catch(function () { return { ok: false, reason: 'error' }; });
+  }
+
+  function pushSetTopics(on) {
+    if (typeof can === 'function' && !can('tasks')) { return Promise.resolve({ ok: false, reason: 'no-permission' }); }
+    var s = session();
+    if (!s || !s.user || !s.user.id) { return Promise.resolve({ ok: false, reason: 'no-session' }); }
+    return pushTaskAllowed(s, String(s.user.id)).then(function (allowed) {
+      if (!allowed) { return { ok: false, reason: 'no-permission' }; }
+      return pushPatchTopic('tasks', on);
+    }).catch(function () { return { ok: false, reason: 'error' }; });
+  }
+
+  function pushSetSessions(on) {
+    return pushPatchTopic('sessions', on);
   }
 
   function pushDisable() {
@@ -9091,6 +9115,7 @@ function createApp(root, options) {
     disable: pushDisable,
     taskReminders: pushTopics,
     setTaskReminders: pushSetTopics,
+    setSessions: pushSetSessions,
   };
 
   window.lawInstall = window.lawInstall || { can: false, ev: null, prompt: function () {} };
