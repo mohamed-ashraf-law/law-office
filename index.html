@@ -3952,6 +3952,14 @@ function createApp(root, options) {
             + field('opponent', 'الخصم', c.opponent)
             + field('status', 'الحالة', c.status || 'مفتوحة', { type: 'select', options: optionsOf(CASE_STATUS) })
             + field('stage', 'مرحلة القضية', c.stage || '', { type: 'select', options: [{ value: '', label: 'بدون مرحلة' }].concat(optionsOf(CASE_STAGES)) })
+            + field('appealNo', 'رقم الاستئناف', c.appealNo, { placeholder: 'مثال: 1234 لسنة 2026' })
+            + field('appealDate', 'تاريخ حكم أول درجة', c.appealDate, { type: 'date' })
+            + field('appealCourt', 'محكمة الاستئناف', c.appealCourt)
+            + field('cassationNo', 'رقم الطعن بالنقض', c.cassationNo)
+            + field('cassationDate', 'تاريخ الطعن', c.cassationDate, { type: 'date' })
+            + field('execNo', 'رقم التنفيذ', c.execNo)
+            + field('execDate', 'تاريخ التنفيذ', c.execDate, { type: 'date' })
+            + parentCaseSelect(c)
             + branchSelect('branch', c.branch)
             + field('fee', 'إجمالي الأتعاب (ج.م)', c.fee, { type: 'number', inputmode: 'numeric' })
             + field('openedAt', 'تاريخ فتح القضية', c.openedAt, { type: 'date' })
@@ -3960,6 +3968,16 @@ function createApp(root, options) {
             + '</div>'
             + '<div class="law-form-foot">' + btn('حفظ', 'save', {}, 'law-btn--primary')
             + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
+    }
+
+    function parentCaseSelect(c) {
+        const list = (db.cases || []).filter((x) => x && x.id && x.id !== (c && c.id));
+        if (!list.length) { return ''; }
+        const cur = (c && c.parentCaseId) || '';
+        return '<label class="law-field"><span class="law-label">القضية الأم</span><select class="law-input" name="parentCaseId">'
+            + '<option value="">بدون</option>'
+            + list.map((x) => '<option value="' + esc(x.id) + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(caseLabel(x)) + '</option>').join('')
+            + '</select></label>';
     }
 
     function viewCases() {
@@ -7159,6 +7177,9 @@ function createApp(root, options) {
                 number: v.number || '', court: v.court || '', type: v.type || 'مدني', clientId: v.clientId || '',
                 opponent: v.opponent || '', status: nextStatus, stage: v.stage || '', branch: v.branch || '', fee: num(v.fee), openedAt: v.openedAt || '', notes: v.notes || '',
                 lawyerId: v.lawyerId || '', closedAt: closedAt,
+                appealNo: v.appealNo || '', appealDate: v.appealDate || '', appealCourt: v.appealCourt || '',
+                cassationNo: v.cassationNo || '', cassationDate: v.cassationDate || '',
+                execNo: v.execNo || '', execDate: v.execDate || '', parentCaseId: v.parentCaseId || '',
             });
             if (savedCase) {
                 const co = Object.keys(v).filter((k) => k.indexOf('cocounsel_') === 0 && v[k]).map((k) => k.slice('cocounsel_'.length));
