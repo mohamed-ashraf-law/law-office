@@ -883,6 +883,18 @@ const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأر�
 const CASE_STATUS = ['مفتوحة', 'قيد النظر', 'مؤجلة', 'للحكم', 'قيد التنفيذ', 'محكومة', 'مغلقة'];
 const JOB_TITLES = ['محامي', 'محامي متدرب', 'مدير حسابات', 'محاسب', 'سكرتير', 'باحث قانوني', 'أخرى'];
 const CASE_TYPES = ['مدني', 'جنح', 'جنائي', 'تجاري', 'أسرة', 'عمالي', 'إداري', 'عقاري', 'تنفيذ', 'أخرى'];
+// Appeal periods, only where the period is fixed by a named article and runs from the judgment date.
+// مدني/تجاري/عقاري: م 227 مرافعات (40 يوماً) — م 213: الميعاد من تاريخ صدور الحكم.
+// إداري: م 44 قانون مجلس الدولة 47/1972 (60 يوماً من تاريخ صدور الحكم المطعون فيه).
+// كل نوع تاني مالوش مدة محددة هنا، فبيتكتب يدوي (جنح/جنائي: م 406 إجراءات جنائية 10 أيام لكن البداية
+// بتختلف حسب الحضوري/الغيابي؛ أسرة وعمالي: محتاجين نص خاص).
+const CASE_APPEAL = {
+    'مدني': { days: 40, ref: 'م 227 مرافعات' },
+    'تجاري': { days: 40, ref: 'م 227 مرافعات' },
+    'عقاري': { days: 40, ref: 'م 227 مرافعات' },
+    'إداري': { days: 60, ref: 'م 44 مجلس الدولة' },
+};
+function appealRule(type) { return CASE_APPEAL[String(type || '')] || null; }
 const CASE_STAGES = ['ابتدائي', 'استئناف', 'نقض', 'تنفيذ'];
 const PURPOSES = ['مرافعة', 'تأجيل', 'سماع شهود', 'خبرة', 'تحقيق', 'استئناف', 'تنفيذ', 'استلام مستندات', 'أخرى'];
 
@@ -3960,7 +3972,8 @@ function createApp(root, options) {
             + field('stage', 'مرحلة القضية', c.stage || '', { type: 'select', options: [{ value: '', label: 'بدون مرحلة' }].concat(optionsOf(CASE_STAGES)) })
             + field('appealNo', 'رقم الاستئناف', c.appealNo, { placeholder: 'مثال: 1234 لسنة 2026' })
             + field('appealDate', 'تاريخ حكم أول درجة', c.appealDate, { type: 'date' })
-            + field('appealDeadline', 'آخر ميعاد للاستئناف (يتكتب يدوي)', c.appealDeadline, { type: 'date' })
+            + field('appealDeadline', 'آخر ميعاد للاستئناف (فاضي = يتحسب آليًا)', c.appealDeadline, { type: 'date' })
+            + appealHint(c)
             + field('appealCourt', 'محكمة الاستئناف', c.appealCourt)
             + field('cassationNo', 'رقم الطعن بالنقض', c.cassationNo)
             + field('cassationDate', 'تاريخ الطعن', c.cassationDate, { type: 'date' })
@@ -7159,6 +7172,18 @@ function createApp(root, options) {
             if (view === 'alerts') { render(); }
         });
     }
+    function appealHint(c) {
+        const rule = appealRule((c && c.type) || 'مدني');
+        if (!rule) {
+            return '<div class="law-meta" style="margin:-6px 0 10px">مدة الاستئناف لنوع القضية ده مش محددة في البرنامج — اكتب التاريخ بنفسك.</div>';
+        }
+        if (!c || !c.appealDate) {
+            return '<div class="law-meta" style="margin:-6px 0 10px">اكتب تاريخ الحكم، والبرنامج يحسب آخر ميعاد لوحده (' + rule.days + ' يوم — ' + rule.ref + ').</div>';
+        }
+        const auto = addDaysIso(c.appealDate, rule.days);
+        return '<div class="law-meta" style="margin:-6px 0 10px">الميعاد المحسوب: ' + fmtDate(auto) + ' (' + rule.days + ' يوم — ' + rule.ref + '). لو كتبت تاريخ بنفسك، تاريخك هو اللي يتحفظ.</div>';
+    }
+
     function daysToDate(iso) {
         const d = String(iso || '').slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { return null; }
@@ -7195,7 +7220,7 @@ function createApp(root, options) {
                     const when = left < 0 ? 'فات الميعاد بـ' + Math.abs(left) + ' يوم' : (left === 0 ? 'الميعاد النهارده' : 'باقي ' + left + ' يوم');
                     return '<div class="law-row"><div class="law-row-main">'
                         + '<div class="law-name">' + esc(caseLabel(w.c)) + '</div>'
-                        + '<div class="law-meta">آخر ميعاد: ' + esc(fmtShort(w.c.appealDeadline)) + ' · ' + esc(when) + '</div>'
+                        + '<div class="law-meta">آخر ميعاد: ' + esc(fmtShort(w.c.appealDeadline)) + ' · ' + esc(when) + (w.c.appealDeadlineRef ? ' · ' + esc(w.c.appealDeadlineRef) + (w.c.appealDeadlineSource === 'auto' ? ' (محسوب)' : ' (يدوي)') : '') + '</div>'
                         + '</div><div class="law-row-side"><span class="law-badge' + (left <= 7 ? ' law-badge--open' : '') + '">' + esc(when) + '</span></div></div>';
                 }).join('') + '</div>';
         }
@@ -7400,11 +7425,23 @@ function createApp(root, options) {
             let closedAt = prevCase && prevCase.closedAt ? prevCase.closedAt : '';
             if (isClosed && !closedAt) { closedAt = todayISO(); }
             if (!isClosed) { closedAt = ''; }
+            const apRule = appealRule(v.type || 'مدني');
+            let apDeadline = v.appealDeadline || '';
+            let apSource = '';
+            let apRef = '';
+            if (apDeadline) {
+                apSource = 'manual';
+                apRef = v.appealDeadlineRef || (prevCase ? prevCase.appealDeadlineRef || '' : '');
+            } else if (apRule && v.appealDate) {
+                apDeadline = addDaysIso(v.appealDate, apRule.days);
+                apSource = 'auto';
+                apRef = apRule.ref;
+            }
             const savedCase = upsert(db.cases, 'case', id, {
                 number: v.number || '', court: v.court || '', type: v.type || 'مدني', clientId: v.clientId || '',
                 opponent: v.opponent || '', status: nextStatus, stage: v.stage || '', branch: v.branch || '', fee: num(v.fee), openedAt: v.openedAt || '', notes: v.notes || '',
                 lawyerId: v.lawyerId || '', closedAt: closedAt,
-                appealNo: v.appealNo || '', appealDate: v.appealDate || '', appealDeadline: v.appealDeadline || '', appealCourt: v.appealCourt || '',
+                appealNo: v.appealNo || '', appealDate: v.appealDate || '', appealDeadline: apDeadline, appealDeadlineSource: apSource, appealDeadlineRef: apRef, appealCourt: v.appealCourt || '',
                 cassationNo: v.cassationNo || '', cassationDate: v.cassationDate || '',
                 execNo: v.execNo || '', execDate: v.execDate || '', parentCaseId: v.parentCaseId || '',
             });
