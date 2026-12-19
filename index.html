@@ -9588,9 +9588,10 @@ function createApp(root, options) {
     recSay('بنبعت…', 'wait');
     var btn = document.getElementById('rec-email-send');
     if (btn) { btn.disabled = true; }
-    fetch(SUPA + '/auth/v1/recover', {
+    var recBack = String(location.origin + location.pathname).replace(/index\.html$/, '');
+    fetch(SUPA + '/auth/v1/recover?redirect_to=' + encodeURIComponent(recBack), {
       method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: e })
+      body: JSON.stringify({ email: e, redirect_to: recBack })
     }).then(function (r) {
       if (btn) { btn.disabled = false; }
       if (r.status === 429) {
@@ -9624,17 +9625,23 @@ function createApp(root, options) {
   var recInput = document.getElementById('rec-email');
   if (recInput) { recInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); recSend(); } }); }
 
-  /* A reset link lands with the tokens in the hash: ask for the new password here. */
+  /* A reset link can land in more than one shape: tokens in the hash
+     (#access_token=…&type=recovery) or a code in the query string (?code=…&type=recovery).
+     Either way it must open the new-password screen, signed in or not. */
   (function recoveryLanding() {
     var h = String(window.location.hash || '');
-    if (h.indexOf('type=recovery') < 0) { return; }
+    var srch = String(window.location.search || '');
+    var looksRecovery = h.indexOf('type=recovery') >= 0 || srch.indexOf('type=recovery') >= 0 || /[?&]code=/.test(srch) || /[?&]error=/.test(srch);
+    if (!looksRecovery) { return; }
     var q = {};
-    h.replace(/^#/, '').split('&').forEach(function (kv) {
-      var p = kv.split('=');
-      if (p[0]) { q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); }
-    });
-    var tok = q.access_token;
-    if (!tok) { return; }
+    function absorb(str) {
+      String(str || '').replace(/^[#?]/, '').split('&').forEach(function (kv) {
+        var p = kv.split('=');
+        if (p[0]) { q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); }
+      });
+    }
+    absorb(h); absorb(srch);
+    var tok = q.access_token || '';
     var card = document.createElement('div');
     card.id = 'law-recovery-set';
     card.setAttribute('dir', 'rtl');
@@ -9647,6 +9654,13 @@ function createApp(root, options) {
       + '<button type="button" class="law-gate-btn" id="rec-set-go">حفظ</button>'
       + '<div class="law-gate-msg" id="rec-set-msg" role="alert"></div></div>';
     document.body.appendChild(card);
+    var msg0 = document.getElementById('rec-set-msg');
+    if (!tok) {
+      if (msg0) { msg0.textContent = 'اللينك ده ناقص أو انتهت صلاحيته. اقفل الصفحة واطلب لينك جديد من «نسيت كلمة السر» في صفحة الدخول.'; }
+      var g0 = document.getElementById('rec-set-go');
+      if (g0) { g0.disabled = true; }
+      return;
+    }
     var go = document.getElementById('rec-set-go');
     if (!go) { return; }
     go.addEventListener('click', function () {
