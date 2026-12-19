@@ -9648,10 +9648,14 @@ function createApp(root, options) {
     card.style.cssText = 'position:fixed;inset:0;z-index:80;background:#f7f4f2;padding:16px;overflow-y:auto;font-family:"Noto Naskh Arabic","Segoe UI",system-ui,sans-serif';
     card.innerHTML = '<div class="law-gate-card" style="margin-top:6vh">'
       + '<div class="law-gate-title">كلمة سر جديدة</div>'
-      + '<div class="law-gate-sub">اكتب كلمة السر الجديدة مرتين.</div>'
+      + '<div class="law-gate-sub" id="rec-set-sub">اكتب كلمة السر الجديدة مرتين.</div>'
+      + '<div id="rec-set-2fa" hidden><div class="law-gate-sub">التحقق بخطوتين شغال على حسابك. اكتب الكود اللي في برنامج المصادقة الأول.</div>'
+      + '<label class="law-gate-label">كود التحقق<input id="rec-set-code" inputmode="numeric" dir="ltr" autocomplete="one-time-code" /></label>'
+      + '<button type="button" class="law-gate-btn law-gate-btn--quiet" id="rec-set-code-go">تأكيد الكود</button></div>'
+      + '<div id="rec-set-pw" hidden>'
       + '<label class="law-gate-label">كلمة السر الجديدة<input id="rec-set-1" type="password" dir="ltr" autocomplete="new-password" /></label>'
       + '<label class="law-gate-label">تأكيد كلمة السر<input id="rec-set-2" type="password" dir="ltr" autocomplete="new-password" /></label>'
-      + '<button type="button" class="law-gate-btn" id="rec-set-go">حفظ</button>'
+      + '<button type="button" class="law-gate-btn" id="rec-set-go">حفظ</button></div>'
       + '<div class="law-gate-msg" id="rec-set-msg" role="alert"></div></div>';
     document.body.appendChild(card);
     var msg0 = document.getElementById('rec-set-msg');
@@ -9663,22 +9667,60 @@ function createApp(root, options) {
     }
     var go = document.getElementById('rec-set-go');
     if (!go) { return; }
-    go.addEventListener('click', function () {
+    var m2 = document.getElementById('rec-set-msg');
+    var pwBox = document.getElementById('rec-set-pw');
+    var twoBox = document.getElementById('rec-set-2fa');
+    var useTok = tok;
+    function saveNow() {
       var p1 = (document.getElementById('rec-set-1') || {}).value || '';
       var p2 = (document.getElementById('rec-set-2') || {}).value || '';
-      var m2 = document.getElementById('rec-set-msg');
       if (String(p1).length < 12) { m2.textContent = 'كلمة السر الجديدة لازم ١٢ حرف على الأقل.'; return; }
       if (p1 !== p2) { m2.textContent = 'الكلمتين مش زي بعض.'; return; }
       m2.textContent = 'بيتحفظ…';
       fetch(SUPA + '/auth/v1/user', {
-        method: 'PUT', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        method: 'PUT', headers: { apikey: KEY, Authorization: 'Bearer ' + useTok, 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: p1 })
       }).then(function (r) {
+        if (r.status === 401) { m2.textContent = 'الحساب عليه تحقق بخطوتين، فلازم تتأكد بالكود الأول.'; if (twoBox) { twoBox.hidden = false; } if (pwBox) { pwBox.hidden = true; } throw new Error('aal'); }
         if (!r.ok) { throw new Error('failed'); }
         m2.textContent = 'كلمة السر اتغيرت. اقفل الصفحة دي وادخل بكلمة السر الجديدة.';
         try { history.replaceState({}, '', window.location.pathname + window.location.search); } catch (e) { /* ignore */ }
-      }).catch(function () { m2.textContent = 'اللينك انتهت صلاحيته. اطلب لينك جديد من «نسيت كلمة السر».'; });
-    });
+      }).catch(function (e) { if (e && e.message === 'aal') { return; } m2.textContent = 'اللينك انتهت صلاحيته. اطلب لينك جديد من «نسيت كلمة السر».'; });
+    }
+    go.addEventListener('click', saveNow);
+    /* an account with two-step verification must confirm a code before the password can change */
+    fetch(SUPA + '/auth/v1/user', { headers: { apikey: KEY, Authorization: 'Bearer ' + tok } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (u) {
+        var f = (u && Array.isArray(u.factors)) ? u.factors.filter(function (x) { return x && x.status === 'verified'; })[0] : null;
+        if (!f) { if (pwBox) { pwBox.hidden = false; } return; }
+        if (twoBox) { twoBox.hidden = false; }
+        var cg = document.getElementById('rec-set-code-go');
+        if (!cg) { return; }
+        var chId = '';
+        fetch(SUPA + '/auth/v1/factors/' + encodeURIComponent(f.id) + '/challenge', {
+          method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}'
+        }).then(function (r) { return r.json(); }).then(function (j) { chId = (j && j.id) || ''; })
+          .catch(function () { m2.textContent = 'مش قادر أبدأ التحقق بخطوتين. اقفل الصفحة واطلب لينك جديد.'; });
+        cg.addEventListener('click', function () {
+          var code = String((document.getElementById('rec-set-code') || {}).value || '').replace(/[^0-9]/g, '');
+          if (code.length < 6) { m2.textContent = 'اكتب الـ٦ أرقام.'; return; }
+          if (!chId) { m2.textContent = 'التحقق مش جاهز، اقفل الصفحة واطلب لينك جديد.'; return; }
+          m2.textContent = 'بتأكد الكود…';
+          fetch(SUPA + '/auth/v1/factors/' + encodeURIComponent(f.id) + '/verify', {
+            method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ challenge_id: chId, code: code })
+          }).then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('bad')); })
+            .then(function (j) {
+              if (j && j.access_token) { useTok = j.access_token; }
+              m2.textContent = '';
+              if (twoBox) { twoBox.hidden = true; }
+              if (pwBox) { pwBox.hidden = false; }
+            })
+            .catch(function () { m2.textContent = 'الكود مش صح أو انتهت صلاحيته. جرّب كود جديد.'; });
+        });
+      })
+      .catch(function () { if (pwBox) { pwBox.hidden = false; } });
   })();
 
   function lawCheckSecurity(delay) {
