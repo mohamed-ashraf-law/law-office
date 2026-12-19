@@ -9778,12 +9778,19 @@ function createApp(root, options) {
       var qr = document.getElementById('law-gate-enroll-qr');
       var sec = document.getElementById('law-gate-enroll-sec');
       if (qr && fac && fac.totp && fac.totp.qr_code) {
-        var img = document.createElement('img');
-        img.src = fac.totp.qr_code;
-        img.alt = 'QR';
-        img.width = 168;
-        img.height = 168;
-        qr.appendChild(img);
+        var qc = String(fac.totp.qr_code);
+        if (/^\s*<svg/i.test(qc)) {
+          qr.innerHTML = qc;
+          var svg = qr.querySelector('svg');
+          if (svg) { svg.setAttribute('width', '168'); svg.setAttribute('height', '168'); }
+        } else if (/^data:image\//i.test(qc)) {
+          var img = document.createElement('img');
+          img.src = qc;
+          img.alt = 'QR';
+          img.width = 168;
+          img.height = 168;
+          qr.appendChild(img);
+        }
       }
       if (sec && fac && fac.totp && fac.totp.secret) { sec.textContent = fac.totp.secret; }
       msg.className = 'law-gate-msg';
