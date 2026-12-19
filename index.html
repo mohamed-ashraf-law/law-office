@@ -802,7 +802,7 @@ html, body { overflow-x: clip; max-width: 100%; }
 </style>
 </head>
 <body>
-<div id="law-hosted-bar"><span>مكتب الأستاذ محمد أشرف</span><span class="law-bar-actions"><button type="button" id="law-sec-open">الأمان</button><button type="button" id="law-gate-out">خروج</button></span></div>
+<div id="law-hosted-bar"><span>مكتب الأستاذ محمد أشرف</span><span class="law-bar-actions"><button type="button" id="law-acc-open">حسابي</button><button type="button" id="law-sec-open">الأمان</button><button type="button" id="law-gate-out">خروج</button></span></div>
 <div id="law-gate">
   <div class="law-gate-card">
     <div class="law-gate-title">مكتب الأستاذ محمد أشرف</div>
@@ -813,6 +813,23 @@ html, body { overflow-x: clip; max-width: 100%; }
       <label class="law-gate-label">كلمة السر<span class="law-gate-pass-wrap"><input id="law-gate-pass" type="password" dir="ltr" autocomplete="current-password" required /><button type="button" id="law-gate-pass-toggle" class="law-gate-pass-toggle" aria-label="إظهار كلمة السر">إظهار</button></span></label>
       <button type="submit" class="law-gate-btn">دخول</button>
     </form>
+    <button type="button" class="law-gate-link" id="law-gate-forgot">نسيت كلمة السر؟</button>
+    <div id="law-gate-rec" hidden>
+      <div id="rec-email-box">
+        <div class="law-gate-sub">اكتب الإيميل اللي مسجل عند المكتب، وهنبعتلك لينك تغيّر منه كلمة السر.</div>
+        <label class="law-gate-label">الإيميل<input id="rec-email" type="email" dir="ltr" autocomplete="email" /></label>
+        <button type="button" class="law-gate-btn" id="rec-email-send">ابعت اللينك</button>
+      </div>
+      <div id="rec-sent-box" hidden>
+        <div class="law-gate-sub">لو الإيميل ده مسجل عندنا، اللينك في السكة.</div>
+        <div class="law-gate-sub">افتح الرسالة على نفس الجهاز، واضغط اللينك، وهتلاقي شاشة كلمة سر جديدة.</div>
+        <div class="law-gate-sub">الإيميل بيتبعت من خدمة سوبابيز المؤقتة، فممكن يتأخر أو يوصل في السبام. لو مجاش خالص، كلم مدير المكتب.</div>
+        <button type="button" class="law-gate-btn law-gate-btn--quiet" id="rec-email-again" disabled>ابعت تاني</button>
+        <button type="button" class="law-gate-link" id="rec-email-back">رجوع</button>
+      </div>
+      <div id="law-gate-rec-msg" class="law-gate-msg" role="alert" aria-live="polite"></div>
+    </div>
+
     <div id="law-gate-boot" class="law-gate-boot" hidden>بنجهز المكتب…</div>
     <div id="law-gate-2fa" hidden>
       <div class="law-gate-sub">التحقق بخطوتين شغال على الحساب ده. اكتب الكود اللي في برنامج المصادقة.</div>
@@ -880,6 +897,11 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-sec-code{font-family:monospace;direction:ltr;text-align:center;background:#f4f7fa;border-radius:8px;padding:7px;font-size:14px}
 .law-sec-ok{color:#1f6f3c;font-size:13.5px;margin-top:8px}
 .law-sec-err{color:#b3261e;font-size:13.5px;margin-top:8px}
+.law-acc-block{margin-top:16px;padding-top:14px;border-top:1px solid #eae9ea}
+.law-acc-block:first-of-type{border-top:0;padding-top:0}
+.law-acc-title{font-size:15px;font-weight:700;margin-bottom:4px}
+html[dir="ltr"] #law-sec-card, html[dir="ltr"] #law-gate-rec { direction: ltr; text-align: left; }
+html[dir="ltr"] #law-sec-card .law-sec-lab, html[dir="ltr"] #law-gate-rec .law-gate-label { text-align: left; }
 </style>
 
 <div id="root"></div>
@@ -9034,6 +9056,10 @@ function createApp(root, options) {
     return {
         render: render,
         destroy: destroy,
+        setMemberName: function (name) {
+            if (auth) { auth.memberName = String(name || ''); }
+            render();
+        },
         getData: function () { return db; },
         go: function (next) { view = next; form = null; render(); },
         setTool: function (tool) {
@@ -9090,6 +9116,8 @@ function createApp(root, options) {
   var gate = document.getElementById('law-gate');
   var msg = document.getElementById('law-gate-msg');
   var app = null, saveTimer = null, saveWaiters = [], initial = null, members = [], stateVersion = null;
+  /* account settings: the signed-in member row and session, kept for the account screen */
+  var acct = { member: null, session: null };
 
   function session() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
   window.addEventListener('beforeunload', function (e) {
@@ -9226,6 +9254,348 @@ function createApp(root, options) {
     }
   };
 
+  /* ---- account settings: own name, email, password (additive) ---- */
+  function accEsc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function accSay(id, text, kind) {
+    var el = document.getElementById(id);
+    if (!el) { return; }
+    el.className = kind === 'err' ? 'law-sec-err' : (kind === 'ok' ? 'law-sec-ok' : 'law-sec-p');
+    el.textContent = text || '';
+  }
+  function accBusy(id, on, label) {
+    var b = document.getElementById(id);
+    if (!b) { return; }
+    if (on) { b.setAttribute('data-lbl', b.textContent); if (label) { b.textContent = label; } b.disabled = true; }
+    else { b.disabled = false; var l = b.getAttribute('data-lbl'); if (l) { b.textContent = l; } }
+  }
+  function accEmailNow() { var s = acct.session; return (s && s.user && s.user.email) || ''; }
+  function accPhoneLogin(e) { return String(e || '').toLowerCase().indexOf(STAFF_DOMAIN) >= 0; }
+  /* Proves the current password is really known before anything sensitive changes:
+     a real sign-in with that password; the extra session it creates is thrown away. */
+  function accCheckPassword(password) {
+    var s = acct.session;
+    if (!s || !s.user || !s.user.email) { return Promise.reject(new Error('no_session')); }
+    return fetch(SUPA + '/auth/v1/token?grant_type=password', {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: s.user.email, password: String(password || '') })
+    }).then(function (r) {
+      if (r.ok) { return true; }
+      var e = new Error('bad_password');
+      e.status = r.status;
+      throw e;
+    });
+  }
+  function accSaveName(name) {
+    var s = acct.session, m = acct.member;
+    if (!s || !m || !s.user) { return Promise.reject(new Error('no_session')); }
+    var v = String(name || '').replace(/\s+/g, ' ').trim();
+    if (v.length < 2) { return Promise.reject(new Error('short_name')); }
+    return fetch(SUPA + '/rest/v1/rpc/my_name_update', {
+      method: 'POST', headers: hdrs(s.access_token),
+      body: JSON.stringify({ p_name: v })
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (x) { j = null; }
+        if (!r.ok) {
+          var e = new Error('name_failed');
+          e.status = r.status;
+          e.body = String(t || '').slice(0, 200);
+          throw e;
+        }
+        if (typeof j !== 'string' || j !== v) { var e2 = new Error('name_not_saved'); e2.status = 500; throw e2; }
+        m.full_name = v;
+        try { if (window.lawApp && window.lawApp.setMemberName) { window.lawApp.setMemberName(v); } } catch (e4) { /* ignore */ }
+        return v;
+      });
+    });
+  }
+  function accSaveEmail(next, current) {
+    var s = acct.session;
+    if (!s) { return Promise.reject(new Error('no_session')); }
+    var e = String(next || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { return Promise.reject(new Error('bad_email')); }
+    if (!current) { return Promise.reject(new Error('need_current')); }
+    if (e === String(accEmailNow()).toLowerCase()) { return Promise.reject(new Error('same_email')); }
+    return accCheckPassword(current).then(function () {
+      return fetch(SUPA + '/auth/v1/user', {
+        method: 'PUT', headers: hdrs(s.access_token),
+        body: JSON.stringify({ email: e, current_password: String(current) })
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = JSON.parse(t); } catch (x) { j = null; }
+          if (!r.ok) {
+            var err = new Error((j && (j.error_code || j.msg || j.message || j.error)) || 'email_failed');
+            err.status = r.status;
+            throw err;
+          }
+          return j || {};
+        });
+      });
+    });
+  }
+  function accSavePassword(current, next1, next2) {
+    var s = acct.session;
+    if (!s) { return Promise.reject(new Error('no_session')); }
+    if (!current) { return Promise.reject(new Error('need_current')); }
+    if (String(next1 || '').length < 12) { return Promise.reject(new Error('short_password')); }
+    if (next1 !== next2) { return Promise.reject(new Error('mismatch')); }
+    if (next1 === current) { return Promise.reject(new Error('same_password')); }
+    return accCheckPassword(current).then(function () {
+      return window.lawSec.reuse(s, next1).then(function (reused) {
+        if (reused === true) { throw new Error('reused'); }
+        return window.lawSec.setPassword(s, next1, current);
+      });
+    });
+  }
+  function accOpen() {
+    var s = acct.session, m = acct.member;
+    if (!s || !m) { return; }
+    var email = accEmailNow();
+    var byPhone = accPhoneLogin(email);
+    var html = '<div class="law-sec-p">من هنا تغيّر الاسم اللي بيظهر في المكتب، والإيميل اللي بتدخل بيه، وكلمة السر.</div>';
+    html += '<div class="law-acc-block"><div class="law-acc-title">الاسم</div>'
+      + '<label class="law-sec-lab">الاسم الظاهر في المكتب<input class="law-sec-in" id="acc-name" type="text" maxlength="80" autocomplete="name" value="' + accEsc(m.full_name || '') + '" /></label>'
+      + '<button type="button" class="law-sec-btn" id="acc-name-go">احفظ الاسم</button>'
+      + '<div class="law-sec-p" id="acc-name-msg"></div></div>';
+    html += '<div class="law-acc-block"><div class="law-acc-title">الإيميل</div>';
+    if (byPhone) {
+      html += '<div class="law-sec-p">حسابك بيدخل برقم الموبايل، والإيميل مش مستعمل في الدخول.</div>';
+    } else {
+      html += '<div class="law-sec-p">الإيميل الحالي: <b dir="ltr">' + accEsc(email) + '</b></div>'
+        + '<label class="law-sec-lab">الإيميل الجديد<input class="law-sec-in" id="acc-email" type="email" dir="ltr" autocomplete="email" /></label>'
+        + '<label class="law-sec-lab">كلمة السر الحالية<input class="law-sec-in" id="acc-email-pass" type="password" dir="ltr" autocomplete="current-password" /></label>'
+        + '<button type="button" class="law-sec-btn" id="acc-email-go">احفظ الإيميل</button>'
+        + '<div class="law-sec-p" id="acc-email-msg"></div>';
+    }
+    html += '</div>';
+    html += '<div class="law-acc-block"><div class="law-acc-title">كلمة السر</div>'
+      + '<label class="law-sec-lab">كلمة السر الحالية<input class="law-sec-in" id="acc-pw0" type="password" dir="ltr" autocomplete="current-password" /></label>'
+      + '<label class="law-sec-lab">كلمة السر الجديدة<input class="law-sec-in" id="acc-pw1" type="password" dir="ltr" autocomplete="new-password" /></label>'
+      + '<label class="law-sec-lab">تأكيد كلمة السر<input class="law-sec-in" id="acc-pw2" type="password" dir="ltr" autocomplete="new-password" /></label>'
+      + '<div class="law-sec-p">كلمة السر الجديدة ١٢ حرف على الأقل، ومش مسموح تكرر واحدة استعملتها قبل كده.</div>'
+      + '<button type="button" class="law-sec-btn" id="acc-pw-go">غيّر كلمة السر</button>'
+      + '<div class="law-sec-p" id="acc-pw-msg"></div></div>';
+    html += '<div class="law-acc-block"><div class="law-acc-title">التحقق بخطوتين</div>'
+      + '<div class="law-sec-p">تقدر تشغّل أو تقفل التحقق بخطوتين من شاشة «الأمان».</div>'
+      + '<button type="button" class="law-sec-btn law-sec-btn--quiet" id="acc-2fa">افتح شاشة الأمان</button></div>';
+    secRender(html, 'بياناتي');
+
+    var nameGo = document.getElementById('acc-name-go');
+    if (nameGo) {
+      nameGo.addEventListener('click', function () {
+        var v = (document.getElementById('acc-name') || {}).value || '';
+        accBusy('acc-name-go', true, 'بيتحفظ…');
+        accSay('acc-name-msg', '');
+        accSaveName(v).then(function () {
+          accBusy('acc-name-go', false);
+          accSay('acc-name-msg', 'الاسم اتغير.', 'ok');
+        }).catch(function (e) {
+          accBusy('acc-name-go', false);
+          var c = e && e.message;
+          if (c === 'short_name') { accSay('acc-name-msg', 'الاسم لازم يكون حرفين على الأقل.', 'err'); return; }
+          if (c === 'name_blocked' || (e && (e.status === 403 || e.status === 401))) {
+            accSay('acc-name-msg', 'مش مسموح تعدل الاسم من هنا. كلم مدير المكتب.', 'err');
+            return;
+          }
+          accSay('acc-name-msg', 'مش قادر أحفظ الاسم دلوقتي. جرّب تاني.', 'err');
+        });
+      });
+    }
+    var emailGo = document.getElementById('acc-email-go');
+    if (emailGo) {
+      emailGo.addEventListener('click', function () {
+        var e1 = (document.getElementById('acc-email') || {}).value || '';
+        var p1 = (document.getElementById('acc-email-pass') || {}).value || '';
+        accBusy('acc-email-go', true, 'بيتحفظ…');
+        accSay('acc-email-msg', '');
+        accSaveEmail(e1, p1).then(function () {
+          accBusy('acc-email-go', false);
+          accSay('acc-email-msg', 'اتبعتلك رسالة تأكيد على الإيميل الجديد. الإيميل ما بيتغيرش غير لما تأكد الرسالة.', 'ok');
+        }).catch(function (e) {
+          accBusy('acc-email-go', false);
+          var c = e && e.message;
+          if (c === 'bad_email') { accSay('acc-email-msg', 'اكتب إيميل صح.', 'err'); return; }
+          if (c === 'need_current') { accSay('acc-email-msg', 'اكتب كلمة السر الحالية الأول.', 'err'); return; }
+          if (c === 'same_email') { accSay('acc-email-msg', 'الإيميل ده هو الحالي.', 'err'); return; }
+          if (c === 'bad_password') { accSay('acc-email-msg', 'كلمة السر الحالية غلط.', 'err'); return; }
+          accSay('acc-email-msg', 'مش قادر أغيّر الإيميل دلوقتي. جرّب تاني.', 'err');
+        });
+      });
+    }
+    var pwGo = document.getElementById('acc-pw-go');
+    if (pwGo) {
+      pwGo.addEventListener('click', function () {
+        var p0 = (document.getElementById('acc-pw0') || {}).value || '';
+        var p1 = (document.getElementById('acc-pw1') || {}).value || '';
+        var p2 = (document.getElementById('acc-pw2') || {}).value || '';
+        accBusy('acc-pw-go', true, 'بيتحفظ…');
+        accSay('acc-pw-msg', '');
+        accSavePassword(p0, p1, p2).then(function () {
+          accBusy('acc-pw-go', false);
+          ['acc-pw0', 'acc-pw1', 'acc-pw2'].forEach(function (id) { var el = document.getElementById(id); if (el) { el.value = ''; } });
+          accSay('acc-pw-msg', 'كلمة السر اتغيرت.', 'ok');
+        }).catch(function (e) {
+          accBusy('acc-pw-go', false);
+          var c = e && e.message;
+          if (c === 'need_current') { accSay('acc-pw-msg', 'اكتب كلمة السر الحالية الأول.', 'err'); return; }
+          if (c === 'bad_password') { accSay('acc-pw-msg', 'كلمة السر الحالية غلط.', 'err'); return; }
+          if (c === 'short_password') { accSay('acc-pw-msg', 'كلمة السر الجديدة لازم ١٢ حرف على الأقل.', 'err'); return; }
+          if (c === 'mismatch') { accSay('acc-pw-msg', 'الكلمتين مش زي بعض.', 'err'); return; }
+          if (c === 'same_password') { accSay('acc-pw-msg', 'كلمة السر الجديدة لازم تكون مختلفة عن الحالية.', 'err'); return; }
+          if (c === 'reused') { accSay('acc-pw-msg', 'كلمة السر دي استعملتها قبل كده. اختار واحدة جديدة.', 'err'); return; }
+          accSay('acc-pw-msg', 'ما قدرناش نحفظ كلمة السر. جرّب تاني.', 'err');
+        });
+      });
+    }
+    var twofa = document.getElementById('acc-2fa');
+    if (twofa) { twofa.addEventListener('click', function () { secOpen(); }); }
+  }
+  var accBtn = document.getElementById('law-acc-open');
+  if (accBtn) { accBtn.addEventListener('click', accOpen); }
+
+  /* ---- password recovery: Supabase's own reset link, with the app's own screens ---- */
+  var REC_COOL = 60;
+  var REC_MAX = 5;
+  var recTimer = null;
+  function recSay(text, kind) {
+    var el = document.getElementById('law-gate-rec-msg');
+    if (!el) { return; }
+    el.className = kind === 'wait' ? 'law-gate-msg law-gate-msg--wait' : 'law-gate-msg';
+    el.textContent = text || '';
+  }
+  function recBox(which) {
+    var ask = document.getElementById('rec-email-box');
+    var sent = document.getElementById('rec-sent-box');
+    if (ask) { ask.hidden = which !== 'ask'; }
+    if (sent) { sent.hidden = which !== 'sent'; }
+  }
+  function recStore() {
+    try { return JSON.parse(localStorage.getItem('law.rec') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function recSave(v) { try { localStorage.setItem('law.rec', JSON.stringify(v)); } catch (e) { /* ignore */ } }
+  function recCountdown(seconds) {
+    var btn = document.getElementById('rec-email-again');
+    if (!btn) { return; }
+    if (recTimer) { clearInterval(recTimer); }
+    var left = seconds;
+    btn.disabled = true;
+    btn.textContent = 'ابعت تاني بعد ' + left + ' ثانية';
+    recTimer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(recTimer);
+        recTimer = null;
+        btn.disabled = false;
+        btn.textContent = 'ابعت تاني';
+        return;
+      }
+      btn.textContent = 'ابعت تاني بعد ' + left + ' ثانية';
+    }, 1000);
+  }
+  function recSend() {
+    var input = document.getElementById('rec-email');
+    var e = String((input || {}).value || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { recSay('اكتب إيميل صح.', 'err'); return; }
+    var now = Date.now();
+    var st = recStore();
+    if (st.at && (now - st.at) < REC_COOL * 1000) {
+      recSay('استنى شوية قبل ما تطلب لينك تاني.', 'err');
+      recCountdown(Math.ceil((REC_COOL * 1000 - (now - st.at)) / 1000));
+      return;
+    }
+    var hour = st.hour && (now - st.hour) < 3600 * 1000 ? st : { hour: now, n: 0 };
+    if (hour.n >= REC_MAX) { recSay('طلبت لينك كتير في وقت قصير. استنى ساعة، أو كلم مدير المكتب.', 'err'); return; }
+    hour.n += 1;
+    hour.at = now;
+    recSave(hour);
+    recSay('بنبعت…', 'wait');
+    var btn = document.getElementById('rec-email-send');
+    if (btn) { btn.disabled = true; }
+    fetch(SUPA + '/auth/v1/recover', {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: e })
+    }).then(function (r) {
+      if (btn) { btn.disabled = false; }
+      if (r.status === 429) {
+        recSay('خدمة الإيميل مشغولة دلوقتي. استنى دقيقة وجرّب تاني.', 'err');
+        recCountdown(REC_COOL);
+        return;
+      }
+      recBox('sent');
+      recSay('');
+      recCountdown(REC_COOL);
+    }).catch(function () {
+      if (btn) { btn.disabled = false; }
+      recSay('مش قادر أوصل للسيرفر دلوقتي. جرّب تاني.', 'err');
+    });
+  }
+  var forgotBtn = document.getElementById('law-gate-forgot');
+  if (forgotBtn) {
+    forgotBtn.addEventListener('click', function () {
+      var box = document.getElementById('law-gate-rec');
+      if (!box) { return; }
+      box.hidden = !box.hidden;
+      if (!box.hidden) { recBox('ask'); recSay(''); }
+    });
+  }
+  var recSendBtn = document.getElementById('rec-email-send');
+  if (recSendBtn) { recSendBtn.addEventListener('click', recSend); }
+  var recAgain = document.getElementById('rec-email-again');
+  if (recAgain) { recAgain.addEventListener('click', recSend); }
+  var recBack = document.getElementById('rec-email-back');
+  if (recBack) { recBack.addEventListener('click', function () { recBox('ask'); recSay(''); }); }
+  var recInput = document.getElementById('rec-email');
+  if (recInput) { recInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); recSend(); } }); }
+
+  /* A reset link lands with the tokens in the hash: ask for the new password here. */
+  (function recoveryLanding() {
+    var h = String(window.location.hash || '');
+    if (h.indexOf('type=recovery') < 0) { return; }
+    var q = {};
+    h.replace(/^#/, '').split('&').forEach(function (kv) {
+      var p = kv.split('=');
+      if (p[0]) { q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); }
+    });
+    var tok = q.access_token;
+    if (!tok) { return; }
+    var card = document.createElement('div');
+    card.id = 'law-recovery-set';
+    card.setAttribute('dir', 'rtl');
+    card.style.cssText = 'position:fixed;inset:0;z-index:80;background:#f7f4f2;padding:16px;overflow-y:auto;font-family:"Noto Naskh Arabic","Segoe UI",system-ui,sans-serif';
+    card.innerHTML = '<div class="law-gate-card" style="margin-top:6vh">'
+      + '<div class="law-gate-title">كلمة سر جديدة</div>'
+      + '<div class="law-gate-sub">اكتب كلمة السر الجديدة مرتين.</div>'
+      + '<label class="law-gate-label">كلمة السر الجديدة<input id="rec-set-1" type="password" dir="ltr" autocomplete="new-password" /></label>'
+      + '<label class="law-gate-label">تأكيد كلمة السر<input id="rec-set-2" type="password" dir="ltr" autocomplete="new-password" /></label>'
+      + '<button type="button" class="law-gate-btn" id="rec-set-go">حفظ</button>'
+      + '<div class="law-gate-msg" id="rec-set-msg" role="alert"></div></div>';
+    document.body.appendChild(card);
+    var go = document.getElementById('rec-set-go');
+    if (!go) { return; }
+    go.addEventListener('click', function () {
+      var p1 = (document.getElementById('rec-set-1') || {}).value || '';
+      var p2 = (document.getElementById('rec-set-2') || {}).value || '';
+      var m2 = document.getElementById('rec-set-msg');
+      if (String(p1).length < 12) { m2.textContent = 'كلمة السر الجديدة لازم ١٢ حرف على الأقل.'; return; }
+      if (p1 !== p2) { m2.textContent = 'الكلمتين مش زي بعض.'; return; }
+      m2.textContent = 'بيتحفظ…';
+      fetch(SUPA + '/auth/v1/user', {
+        method: 'PUT', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: p1 })
+      }).then(function (r) {
+        if (!r.ok) { throw new Error('failed'); }
+        m2.textContent = 'كلمة السر اتغيرت. اقفل الصفحة دي وادخل بكلمة السر الجديدة.';
+        try { history.replaceState({}, '', window.location.pathname + window.location.search); } catch (e) { /* ignore */ }
+      }).catch(function () { m2.textContent = 'اللينك انتهت صلاحيته. اطلب لينك جديد من «نسيت كلمة السر».'; });
+    });
+  })();
+
   function lawCheckSecurity(delay) {
     setTimeout(function () {
       try {
@@ -9251,6 +9621,8 @@ function createApp(root, options) {
 
   function mount(s, member, doc) {
     officeId = member.office_id || '';
+    acct.member = member;
+    acct.session = s;
     initial = doc;
     hideGate();
     try { if (window.lawForcePassword) { window.lawForcePassword(s); } } catch (e) {}
@@ -9562,10 +9934,10 @@ function createApp(root, options) {
     return el;
   }
   function secClose() { var el = document.getElementById('law-sec'); if (el) { el.classList.remove('law-sec--on'); } }
-  function secRender(html) {
+  function secRender(html, title) {
     var el = secEl();
     var card = document.getElementById('law-sec-card');
-    card.innerHTML = '<div class="law-sec-head"><div class="law-sec-title">التحقق بخطوتين</div><button type="button" class="law-sec-x" id="law-sec-close">إغلاق</button></div>' + html;
+    card.innerHTML = '<div class="law-sec-head"><div class="law-sec-title">' + (title || 'التحقق بخطوتين') + '</div><button type="button" class="law-sec-x" id="law-sec-close">إغلاق</button></div>' + html;
     el.classList.add('law-sec--on');
     var x = document.getElementById('law-sec-close');
     if (x) { x.addEventListener('click', secClose); }
@@ -10554,6 +10926,83 @@ html[dir="ltr"] .law-gate-label input{text-align:left}
    Language choice persists in localStorage 'law.lang' (default 'ar'). */
 window.LAW_CONFIG = { version: '2026.12.19-final', appName: 'law-office' };
 window.LAW_I18N = { en: {"مكتب الأستاذ محمد أشرف": "Mohamed Ashraf Law Office", "مكتب المحاماة": "Law Office", "برنامج إدارة المكتب": "Office Management", "ادخل برقم موبايلك أو إيميلك وكلمة السر": "Sign in with your mobile or email and password", "الموبايل أو الإيميل": "Mobile or email", "كلمة السر": "Password", "دخول": "Sign in", "خروج": "Sign out", "الأمان": "Security", "إظهار": "Show", "إخفاء": "Hide", "إظهار كلمة السر": "Show password", "إخفاء كلمة السر": "Hide password", "بنجهز المكتب…": "Preparing the office…", "الكود": "Code", "تأكيد الكود": "Confirm code", "كود احتياطي": "Recovery code", "التحقق بخطوتين شغال على الحساب ده. اكتب الكود اللي في برنامج المصادقة.": "Two-step verification is on for this account. Enter the code from your authenticator app.", "مش قادر تستخدم برنامج المصادقة؟": "Can't use your authenticator app?", "اقفل التحقق بخطوتين بالكود الاحتياطي": "Turn off two-step verification with recovery code", "مسح البيانات المحلية من الجهاز ده": "Erase local data from this device", "أنا فاهم — افتح النسخة المحلية": "I understand — open local copy", "الرئيسية": "Home", "لوحة التحكم": "Dashboard", "القضايا": "Cases", "الموكلين": "Clients", "الجلسات": "Sessions", "الأتعاب": "Fees", "الحساب": "Account", "الخزينة": "Cashbox", "الأقساط": "Installments", "المستندات": "Documents", "الصياغة": "Drafting", "المساعد": "Assistant", "المهام": "Tasks", "الفواتير": "Invoices", "التقارير": "Reports", "سجل العمليات": "Activity log", "التنبيهات": "Alerts", "رسوم بيانية": "Charts", "بحث": "Search", "الخطوات والإجراءات": "Procedures", "الشركات التجارية": "Companies", "الأتعاب الاسترشادية ٢٠٢٧": "Advisory fees 2027", "مصادر البحث والكتب": "Research sources & books", "المراجعة": "Review", "الأداء": "Performance", "الحسابات": "Accounts", "بيانات المكتب": "Office data", "نسخة احتياطية": "Backup", "المزيد": "More", "إضافة سريعة": "Quick add", "قضية جديدة": "New case", "موكل جديد": "New client", "حركة مالية": "Financial entry", "قضية": "Case", "موكل": "Client", "حركة": "Entry", "القضية": "Case", "الموكل": "Client", "الجلسة": "Session", "جلسة": "Session", "مهمة": "Task", "فاتورة": "Invoice", "صياغة": "Draft", "مستند": "Document", "ملاحظة": "Note", "ملاحظات": "Notes", "دفعة": "Payment", "مصروف": "Expense", "ميعاد": "Deadline", "توكيل": "Power of attorney", "استئناف": "Appeal", "معارضة": "Opposition", "نقض": "Cassation", "حفظ": "Save", "اعتماد": "Approve", "رفض": "Reject", "تنزيل": "Download", "استرجاع": "Restore", "مسح كل البيانات": "Erase all data", "إضافة قضية": "Add case", "إضافة موكل": "Add client", "إضافة جلسة": "Add session", "إضافة مهمة": "Add task", "بحث متقدم": "Advanced search", "تصدير": "Export", "طباعة": "Print", "نسخ": "Copy", "فتح": "Open", "عرض": "View", "الكل": "All", "التالي": "Next", "السابق": "Previous", "حساب موظف: يضيف بس، والتعديل والحذف للأدمن": "Employee account: add only; edit/delete are admin-only", "إلغاء": "Cancel", "حذف": "Delete", "تعديل": "Edit", "إضافة": "Add", "جديد": "New", "رجوع": "Back", "إغلاق": "Close", "تأكيد": "Confirm", "تأكيد الحذف": "Confirm delete", "نعم": "Yes", "لا": "No", "تم": "Done", "تمت": "Done", "حضرت": "Attended", "اتأجلت": "Adjourned", "اترفض": "Rejected", "مفتوحة": "Open", "مغلقة": "Closed", "محكومة": "Decided", "للحكم": "Awaiting judgment", "قيد التنفيذ": "In enforcement", "قيد النظر": "Pending", "مؤجلة": "Adjourned", "عالية": "High", "متوسطة": "Medium", "منخفضة": "Low", "النهاردة": "Today", "بكرة": "Tomorrow", "بعد بكرة": "Day after tomorrow", "بدون تاريخ": "No date", "بدون قضية": "No case", "بدون موكل": "No client", "بدون محكمة": "No court", "بدون رقم": "No number", "بدون عنوان": "No address", "بدون وقت": "No time", "التاريخ": "Date", "النوع": "Type", "الحالة": "Status", "المحكمة": "Court", "رقم القضية": "Case number", "الفرع": "Branch", "المبلغ": "Amount", "المدفوع": "Paid", "المتبقي": "Remaining", "المصاريف": "Expenses", "الصافي": "Net", "الخصم": "Opponent", "تاريخ الفتح": "Opened on", "الوصف": "Description", "طريقة الدفع": "Payment method", "كاش": "Cash", "تحويل بنكي": "Bank transfer", "محفظة موبايل": "Mobile wallet", "إنستاباي": "InstaPay", "شيك": "Cheque", "تحويل": "Transfer", "إيداع": "Deposit", "صرف": "Withdrawal", "مدني": "Civil", "تجاري": "Commercial", "عقاري": "Real estate", "جنح": "Misdemeanours", "جنائي": "Criminal", "أسرة": "Family", "عمالي": "Labour", "إداري": "Administrative", "تنفيذ": "Enforcement", "أخرى": "Other", "خاص": "Private", "عام": "General", "بيع": "Sale", "إدارة أموال": "Asset management", "مرتبطة": "Linked", "أصلية": "Original", "ملف": "File", "مرة واحدة": "Once", "كل يوم": "Daily", "كل أسبوع": "Weekly", "كل شهر": "Monthly", "متأخرات": "Overdue amounts", "غير معروف": "Unknown", "غير مؤكد": "Unverified", "المصادر": "Sources", "المصدر": "Source", "المدة": "Duration", "أساسي": "Core", "يناير": "January", "فبراير": "February", "مارس": "March", "أبريل": "April", "مايو": "May", "يونيو": "June", "يوليو": "July", "أغسطس": "August", "سبتمبر": "September", "أكتوبر": "October", "نوفمبر": "November", "ديسمبر": "December", "الأحد": "Sunday", "الاثنين": "Monday", "الثلاثاء": "Tuesday", "الأربعاء": "Wednesday", "الخميس": "Thursday", "الجمعة": "Friday", "السبت": "Saturday", "يوم/شهر/سنة": "Day/Month/Year", "بيتحفظ…": "Saving…", "خطأ": "Error", "خطأ غير معروف": "Unknown error", "بستنى...": "Please wait...", "اتنسخ": "Copied", "اكتب مبلغ صحيح": "Enter a valid amount", "القضية مش موجودة": "Case not found", "الجلسة مش موجودة": "Session not found", "مش لاقي الموكل": "Client not found", "الحساب ده متوقف. كلم مدير المكتب.": "This account is suspended. Contact the office manager.", "اسم الموكل": "Client name", "الرقم القومي": "National ID", "عنوان الموكل": "Client address", "نطاق التوكيل": "Scope of authority", "رقم التوكيل المسجل": "Registered POA number", "نوع التوكيل المسجل": "Registered POA type", "تاريخ التوكيل المسجل": "Registered POA date", "مكتب التوثيق": "Notary office", "تاريخ التحرير": "Issue date", "إنذار على يد محضر": "Formal notice via bailiff", "عقد أتعاب محاماة": "Legal fees agreement", "اسم المُنذِر": "Sender name", "عنوان المُنذِر": "Sender address", "اسم المُنذَر إليه": "Recipient name", "عنوان المُنذَر إليه": "Recipient address", "الموضوع": "Subject", "الوقائع": "Facts", "المطلوب في الإنذار": "Demand", "المهلة": "Deadline", "تاريخ الإنذار": "Notice date", "في تعديل أحدث من جهاز تاني": "A newer edit exists from another device", "احفظ نسختي فوقها": "Save my version over it", "اكتب القرار أو اللي حصل في الجلسة": "Write the decision or what happened in the session", "+ إضافة موكل جديد": "+ Add new client", "اكتب اسم الموكل الأول": "Enter the client name first", "الموكل اتضاف واتختار في الاستمارة": "Client added and selected in the form", "رسوم قضائية": "Court fees", "انتقالات": "Transport", "تصوير": "Copying", "دفعة أتعاب": "Fee payment", "أتعاب استشارة": "Consultation fee", "مصاريف قضايا محصلة": "Collected case expenses", "إيراد آخر": "Other income", "مصاريف قضية": "Case expenses", "رسوم ودمغات": "Fees & stamps", "مواصلات": "Transport", "مصاريف مكتب": "Office expenses", "أتعاب محامي متعاون": "Associate lawyer fees", "مصروف آخر": "Other expense", "دفعة مسجلة": "Payment recorded", "مصروف مسجل": "Expense recorded", "عكس": "Reverse", "فواتير": "Invoices", "جلسات المكتب": "Office sessions", "كل الجلسات": "All sessions", "أضف للتقويم": "Add to calendar", "بلّغ الموكل": "Notify client", "هتتشال الجلسة من المواعيد.": "The session will be removed from the calendar.", "مفيش جلسات مسجلة للتصدير": "No sessions recorded to export", "بحث قانوني": "Legal research", "تم التواصل": "Contacted", "مكالمة": "Call", "اتحول لموكل": "Became a client", "المكتب": "The office", "تحية طيبة،": "Dear Sir/Madam,", "البيانات على جهازك": "Data on your device", "على جهازك": "On your device", "تتحفظ على جهازك": "Saved on your device", "اقرأ مستند مصوّر": "Read a scanned document", "تعديل مسودة": "Edit draft", "مسودة جديدة": "New draft", "دوّر بالاسم أو التليفون": "Search by name or phone", "دوّر برقم القضية أو اسم الموكل أو المحكمة": "Search by case number, client, or court", "اكتب اسم، رقم قضية، محكمة، أو أي كلمة": "Type a name, case number, court, or any word", "دوّر على نوع القضية أو الخطوة": "Search case type or step", "دوّر في الأرشيف برقم القضية أو اسم الموكل أو المحكمة": "Search archive by case number, client, or court", "اسم الموكل زي ما هو في الأوراق": "Client name as in the documents", "رقم إيصال أو حوالة": "Receipt or transfer number", "كلمة السر الجديدة": "New password", "كلمة السر الحالية": "Current password", "كلمة سر جديدة": "New password", "تأكيد كلمة السر": "Confirm password", "الصق نص النسخة هنا": "Paste the backup text here", "مثال: فرع دمياط": "e.g. Damietta branch", "محامي": "Lawyer", "محامي متدرب": "Trainee lawyer", "مدير حسابات": "Account manager", "محاسب": "Accountant", "سكرتير": "Secretary", "باحث قانوني": "Legal researcher", "القائمة": "Menu", "التحصيل والمتأخرات": "Collections & overdue", "القضايا حسب الحالة": "Cases by status", "مفيش اتصال بالسيرفر دلوقتي، فبيانات المكتب ما اتفتحتش.": "No connection to the server right now, so office data was not opened.", "اتمسحت البيانات المحلية من الجهاز ده.": "Local data erased from this device."}, phrases: {"اتحفظ على السيرفر ": "Saved to server ", "اتحفظ ": "Saved ", "مقدرتش أحفظ: ": "Could not save: ", "المحكمة: ": "Court: ", "الغرض: ": "Purpose: ", "قضية ": "Case ", "جلسة — ": "Session — ", "جلسات ": "Sessions ", "حساب موظف: ": "Employee account: ", "الصلاحيات اتحفظت — ": "Permissions saved — ", "إيصال رقم ": "Receipt no. ", " · الموكل: ": " · Client: ", "من: مكتب الأستاذ ": "From: ", "تقرير شهر ": "Monthly report ", " يوم": " day", " أيام": " days", " دفعة": " payment", " ج.م": " EGP", " ألف": " thousand", " مليون": " million", "المصدر: ": "Source: ", "المتعلّم: ": "Selected: ", " قسم. اللي مش متعلّم عليه = ممنوع.": " sections. Unselected = not allowed.", " قضية · ": " cases · ", "محامٍ — ": "Lawyer — ", "عكس ": "Reverse "} };
+/* account settings + password recovery strings (added 2026-12-19) */
+Object.assign(window.LAW_I18N.en, {
+  'حسابي': 'My account',
+  'بياناتي': 'My details',
+  'من هنا تغيّر الاسم اللي بيظهر في المكتب، والإيميل اللي بتدخل بيه، وكلمة السر.': 'Change the name shown in the office, the email you sign in with, and your password.',
+  'الاسم': 'Name',
+  'الاسم الظاهر في المكتب': 'Name shown in the office',
+  'احفظ الاسم': 'Save name',
+  'الإيميل': 'Email',
+  'الإيميل الحالي:': 'Current email:',
+  'الإيميل الجديد': 'New email',
+  'احفظ الإيميل': 'Save email',
+  'غيّر كلمة السر': 'Change password',
+  'كلمة السر الجديدة ١٢ حرف على الأقل، ومش مسموح تكرر واحدة استعملتها قبل كده.': 'The new password must be at least 12 characters, and you cannot reuse a password you used before.',
+  'التحقق بخطوتين': 'Two-step verification',
+  'تقدر تشغّل أو تقفل التحقق بخطوتين من شاشة «الأمان».': 'You can turn two-step verification on or off from the Security screen.',
+  'افتح شاشة الأمان': 'Open the security screen',
+  'حسابك بيدخل برقم الموبايل، والإيميل مش مستعمل في الدخول.': 'Your account signs in by mobile number; the email is not used to sign in.',
+  'الاسم اتغير.': 'Name changed.',
+  'الاسم لازم يكون حرفين على الأقل.': 'The name must be at least two characters.',
+  'مش مسموح تعدل الاسم من هنا. كلم مدير المكتب.': 'You cannot change the name from here. Contact the office manager.',
+  'مش قادر أحفظ الاسم دلوقتي. جرّب تاني.': 'Could not save the name now. Try again.',
+  'اكتب كلمة السر الحالية الأول.': 'Enter your current password first.',
+  'كلمة السر الحالية غلط.': 'The current password is wrong.',
+  'كلمة السر الجديدة لازم ١٢ حرف على الأقل.': 'The new password must be at least 12 characters.',
+  'الكلمتين مش زي بعض.': 'The two passwords do not match.',
+  'كلمة السر الجديدة لازم تكون مختلفة عن الحالية.': 'The new password must be different from the current one.',
+  'كلمة السر دي استعملتها قبل كده. اختار واحدة جديدة.': 'You used this password before. Choose a new one.',
+  'كلمة السر اتغيرت.': 'Password changed.',
+  'ما قدرناش نحفظ كلمة السر. جرّب تاني.': 'Could not save the password. Try again.',
+  'اكتب إيميل صح.': 'Enter a valid email.',
+  'الإيميل ده هو الحالي.': 'That is already the current email.',
+  'اتبعتلك رسالة تأكيد على الإيميل الجديد. الإيميل ما بيتغيرش غير لما تأكد الرسالة.': 'A confirmation was sent to the new email. The email changes only after you confirm it.',
+  'مش قادر أغيّر الإيميل دلوقتي. جرّب تاني.': 'Could not change the email now. Try again.',
+  'نسيت كلمة السر؟': 'Forgot your password?',
+  'اكتب رقم موبايلك اللي مسجل عند المكتب، وهنبعتلك كود.': 'Enter the mobile number registered with the office and we will send you a code.',
+  'رقم الموبايل': 'Mobile number',
+  'ابعت الكود': 'Send the code',
+  'استعادة بالإيميل بدل الموبايل': 'Recover with email instead of the mobile',
+  'اكتب الإيميل اللي مسجل عند المكتب، وهنبعتلك لينك لتغيير كلمة السر.': 'Enter the email registered with the office and we will send you a link to change your password.',
+  'ابعت لينك': 'Send a link',
+  'رجوع للموبايل': 'Back to the mobile',
+  'اكتب رقم موبايل صح.': 'Enter a valid mobile number.',
+  'بنبعت…': 'Sending…',
+  'طلبت كتير في وقت قصير. استنى شوية وجرّب تاني.': 'Too many requests in a short time. Wait a bit and try again.',
+  'مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.': 'Could not send the code now. Try again in a little while.',
+  'لو الرقم مسجل عندنا، هيوصلك كود. الكود بيشتغل مرة واحدة وبيقف بعد ١٠ دقايق.': 'If the number is registered, you will get a code. The code works once and stops after 10 minutes.',
+  'اكتب الكود اللي وصلك.': 'Enter the code you received.',
+  'بنتأكد…': 'Checking…',
+  'كلمة السر اتغيرت. ادخل بيها دلوقتي.': 'Password changed. Sign in with it now.',
+  'محاولات كتير. استنى شوية قبل ما تجرب تاني.': 'Too many attempts. Wait a bit before trying again.',
+  'الكود غلط أو انتهت صلاحيته.': 'The code is wrong or has expired.',
+  'مش قادر أوصل للسيرفر دلوقتي. جرّب تاني.': 'Cannot reach the server now. Try again.',
+  'لو الإيميل ده مسجل، هيوصلك لينك لتغيير كلمة السر. لو مجاش، كلم مدير المكتب.': 'If that email is registered, a link to change the password is on its way. If it does not arrive, contact the office manager.',
+  'الخدمة دي لسه مش متاحة. كلم مدير المكتب وهو يعملك كلمة سر مؤقتة.': 'This service is not available yet. Contact the office manager for a temporary password.',
+  'كلمة سر جديدة': 'New password',
+  'اكتب كلمة السر الجديدة مرتين.': 'Enter the new password twice.',
+  'اكتب الإيميل اللي مسجل عند المكتب، وهنبعتلك لينك تغيّر منه كلمة السر.': 'Enter the email registered with the office and we will send you a link to change your password.',
+  'ابعت اللينك': 'Send the link',
+  'لو الإيميل ده مسجل عندنا، اللينك في السكة.': 'If that email is registered, the link is on its way.',
+  'افتح الرسالة على نفس الجهاز، واضغط اللينك، وهتلاقي شاشة كلمة سر جديدة.': 'Open the message on this device and tap the link; you will get a screen for a new password.',
+  'الإيميل بيتبعت من خدمة سوبابيز المؤقتة، فممكن يتأخر أو يوصل في السبام. لو مجاش خالص، كلم مدير المكتب.': 'The email goes out through Supabase\'s temporary sender, so it can be slow or land in spam. If it never arrives, contact the office manager.',
+  'ابعت تاني': 'Send again',
+  'رجوع': 'Back',
+  'استنى شوية قبل ما تطلب لينك تاني.': 'Wait a little before asking for another link.',
+  'خدمة الإيميل مشغولة دلوقتي. استنى دقيقة وجرّب تاني.': 'The email service is busy right now. Wait a minute and try again.',
+  'طلبت لينك كتير في وقت قصير. استنى ساعة، أو كلم مدير المكتب.': 'You asked for too many links in a short time. Wait an hour, or contact the office manager.',
+  'اللينك انتهت صلاحيته. اطلب لينك جديد من «نسيت كلمة السر».': 'The link has expired. Ask for a new one from "Forgot your password?".',
+  'كلمة السر اتغيرت. اقفل الصفحة دي وادخل بكلمة السر الجديدة.': 'Password changed. Close this page and sign in with the new password.'
+});
+
+/* phrases used inside generated text (numbers change, so they are matched as pieces) */
+Object.assign(window.LAW_I18N.phrases, {
+  'ابعت تاني بعد ': 'Send again in ',
+  ' ثانية': ' seconds'
+});
+
 (function () {
   var lang = 'ar';
   try { lang = localStorage.getItem('law.lang') || 'ar'; } catch (e) {}
