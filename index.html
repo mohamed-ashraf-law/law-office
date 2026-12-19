@@ -6871,30 +6871,34 @@ function createApp(root, options) {
         if (!total) { return html + '<div class="law-empty">مفيش حاجة مستنية مراجعة دلوقتي.<br>أي إضافة جديدة من موظف هتظهر هنا لوحدها.</div>'; }
         if (r.subs.length) {
             html += '<div class="law-head" style="margin-top:16px"><h2>إضافات جوّه سجلات موجودة</h2><span class="law-head-note">' + r.subs.reduce((a, g) => a + g.rows.length, 0) + '</span></div>';
-            html += '<div class="law-section"><div class="law-meta">موظف ضاف حاجة جوّه سجل قديم (زي طرف أو توكيل أو ملاحظة جوّه قضية). الاعتماد بيسيب الإضافة جوه السجل، ورفض إضافة بيشيل الإضافة دي بس. السجل نفسه بيفضل زي ما هو ومش بيروح للمحذوفات.</div></div>';
+            html += '<div class="law-section"><div class="law-meta">موظف ضاف حاجة جوّه سجل قديم (زي طرف أو توكيل أو ملاحظة جوّه قضية). الاعتماد بيسيب الإضافات جوه السجل وبيشيل علامة المراجعة من السجل. الرفض بيشيل الإضافة دي بس، والسجل نفسه بيفضل زي ما هو ومش بيروح للمحذوفات.</div></div>';
             r.subs.forEach((g) => {
                 g.rows.forEach((rec) => {
                     const pend = (rec.subReviewItems && typeof rec.subReviewItems === 'object') ? rec.subReviewItems : null;
+                    let pendingCount = 0;
+                    if (pend) { Object.keys(pend).forEach((k) => { pendingCount += Array.isArray(pend[k]) ? pend[k].length : 0; }); }
                     html += '<div class="law-row"><div class="law-row-main">'
-                        + '<div class="law-name">' + esc(kindLabel(g.kind) + ': ' + (logLabel(g.kind, rec) || 'بدون عنوان')) + '</div>'
-                        + '<div class="law-meta">' + esc(rec.subReviewBy ? 'ضافها: ' + rec.subReviewBy : 'إضافة موظف') + '</div>'
-                        + '</div><div class="law-row-side law-act-grid">'
-                        + btn('اعتماد الإضافات', 'sub-approve', { kind: g.kind, id: rec.id }, 'law-btn--primary law-btn--sm')
+                        + '<div class="law-name">' + esc(logLabel(g.kind, rec) || 'بدون عنوان') + '</div>'
+                        + '<div class="law-meta">' + esc((rec.subReviewBy ? 'ضافها: ' + rec.subReviewBy : 'إضافة موظف') + (pendingCount ? ' · ' + pendingCount + ' إضافة مستنية' : '')) + '</div>'
                         + '</div></div>';
-                    if (pend) {
+                    if (pend && pendingCount) {
                         Object.keys(pend).forEach((k) => {
                             (Array.isArray(pend[k]) ? pend[k] : []).forEach((sid) => {
                                 const item = (Array.isArray(rec[k]) ? rec[k] : []).find((x) => x && x.id === sid) || { id: sid };
                                 html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main">'
                                     + '<div class="law-name">' + esc(subLabel(k)) + ': ' + esc(subItemLabel(k, item)) + '</div>'
-                                    + '<div class="law-meta">الرفض بيشيل الإضافة دي من السجل بس، والسجل نفسه بيفضل.</div>'
+                                    + '<div class="law-meta">رفض الإضافة دي بيشيلها من السجل بس، والسجل بيفضل.</div>'
                                     + '</div><div class="law-row-side law-act-grid">'
-                                    + btn('رفض الإضافة دي', 'sub-reject', { kind: g.kind, id: rec.id, subkey: k, subid: sid }, 'law-btn--quiet law-btn--sm')
+                                    + btn('اعتماد', 'sub-approve', { kind: g.kind, id: rec.id }, 'law-btn--primary law-btn--sm')
+                                    + btn('رفض', 'sub-reject', { kind: g.kind, id: rec.id, subkey: k, subid: sid }, 'law-btn--quiet law-btn--sm')
                                     + '</div></div>';
                             });
                         });
                     } else {
-                        html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main"><div class="law-meta">مراجعة على مستوى السجل كله (مفيش تفصيل للإضافات). افتح السجل وراجعه، أو اعتمد.</div></div></div>';
+                        html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main"><div class="law-meta">مراجعة على مستوى السجل كله (مفيش تفصيل للإضافات). افتح السجل وراجعه، أو اعتمد.</div></div>'
+                            + '<div class="law-row-side law-act-grid">'
+                            + btn('اعتماد', 'sub-approve', { kind: g.kind, id: rec.id }, 'law-btn--primary law-btn--sm')
+                            + '</div></div>';
                     }
                 });
             });
