@@ -1816,7 +1816,7 @@ function createApp(root, options) {
         });
     }
 
-    const ADMIN_ONLY_ACTS = ['edit', 'del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive', 'rec-approve', 'rec-reject', 'doc-approve', 'doc-reject'];
+    const ADMIN_ONLY_ACTS = ['edit', 'del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive', 'rec-approve', 'rec-reject', 'sub-approve', 'sub-reject', 'doc-approve', 'doc-reject'];
 
     function isAdminUser() {
         return !auth || auth.role === 'admin';
@@ -6837,6 +6837,15 @@ function createApp(root, options) {
         ['draft', 'drafts', 'صياغات مستنية المراجعة'],
     ];
 
+    const KIND_LABELS = { case: 'قضية', client: 'موكل', session: 'جلسة', payment: 'دفعة', expense: 'مصروف', deadline: 'ميعاد', invoice: 'فاتورة', note: 'ملاحظة', draft: 'صياغة' };
+    const SUB_LABELS = { parties: 'أطراف', links: 'روابط', poas: 'توكيلات', meetings: 'اجتماعات', comms: 'اتصالات', prep: 'تحضير', notes: 'ملاحظات', installments: 'أقساط', docs: 'مستندات', files: 'ملفات', tasks: 'مهام', payments: 'دفعات', expenses: 'مصروفات', sessions: 'جلسات' };
+    function kindLabel(k) { return KIND_LABELS[k] || k; }
+    function subLabel(k) { return SUB_LABELS[k] || k; }
+    function subItemLabel(k, it) {
+        const v = it || {};
+        return String(v.number || v.title || v.name || v.subject || v.url || v.body || v.date || v.id || '').slice(0, 90);
+    }
+
     function reviewItems() {
         const files = (db.files || []).filter((f) => f && f.quarantine);
         const tasks = (db.tasks || []).filter((t) => t && t.review && !t.done);
@@ -6844,8 +6853,13 @@ function createApp(root, options) {
             kind: g[0], title: g[2],
             rows: (db[g[1]] || []).filter((r) => r && r.reviewPending),
         })).filter((g) => g.rows.length);
-        const total = files.length + tasks.length + groups.reduce((a, g) => a + g.rows.length, 0);
-        return { files: files, tasks: tasks, groups: groups, total: total };
+        const subs = REVIEW_GROUPS.map((g) => ({
+            kind: g[0], title: g[2],
+            rows: (db[g[1]] || []).filter((r) => r && r.subReviewPending),
+        })).filter((g) => g.rows.length);
+        const subCount = subs.reduce((a, g) => a + g.rows.length, 0);
+        const total = files.length + tasks.length + subCount + groups.reduce((a, g) => a + g.rows.length, 0);
+        return { files: files, tasks: tasks, groups: groups, subs: subs, total: total };
     }
 
     function viewReview() {
@@ -6855,6 +6869,36 @@ function createApp(root, options) {
         html += '<div class="law-section"><div class="law-meta">كل إضافة موظف مستنية موافقة أو رفض في مكان واحد: قضايا، موكلين، جلسات، دفعات، مصروفات، مواعيد، فواتير، ملاحظات، صياغات، مهام، ومستندات مرفوعة. '
             + 'الاعتماد بيشيل علامة المراجعة، والرفض بينقل الحاجة للمحذوفات وتقدر ترجعها من هناك خلال 30 يوم.</div></div>';
         if (!total) { return html + '<div class="law-empty">مفيش حاجة مستنية مراجعة دلوقتي.<br>أي إضافة جديدة من موظف هتظهر هنا لوحدها.</div>'; }
+        if (r.subs.length) {
+            html += '<div class="law-head" style="margin-top:16px"><h2>إضافات جوّه سجلات موجودة</h2><span class="law-head-note">' + r.subs.reduce((a, g) => a + g.rows.length, 0) + '</span></div>';
+            html += '<div class="law-section"><div class="law-meta">موظف ضاف حاجة جوّه سجل قديم (زي طرف أو توكيل أو ملاحظة جوّه قضية). الاعتماد بيسيب الإضافة جوه السجل، ورفض إضافة بيشيل الإضافة دي بس. السجل نفسه بيفضل زي ما هو ومش بيروح للمحذوفات.</div></div>';
+            r.subs.forEach((g) => {
+                g.rows.forEach((rec) => {
+                    const pend = (rec.subReviewItems && typeof rec.subReviewItems === 'object') ? rec.subReviewItems : null;
+                    html += '<div class="law-row"><div class="law-row-main">'
+                        + '<div class="law-name">' + esc(kindLabel(g.kind) + ': ' + (logLabel(g.kind, rec) || 'بدون عنوان')) + '</div>'
+                        + '<div class="law-meta">' + esc(rec.subReviewBy ? 'ضافها: ' + rec.subReviewBy : 'إضافة موظف') + '</div>'
+                        + '</div><div class="law-row-side law-act-grid">'
+                        + btn('اعتماد الإضافات', 'sub-approve', { kind: g.kind, id: rec.id }, 'law-btn--primary law-btn--sm')
+                        + '</div></div>';
+                    if (pend) {
+                        Object.keys(pend).forEach((k) => {
+                            (Array.isArray(pend[k]) ? pend[k] : []).forEach((sid) => {
+                                const item = (Array.isArray(rec[k]) ? rec[k] : []).find((x) => x && x.id === sid) || { id: sid };
+                                html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main">'
+                                    + '<div class="law-name">' + esc(subLabel(k)) + ': ' + esc(subItemLabel(k, item)) + '</div>'
+                                    + '<div class="law-meta">الرفض بيشيل الإضافة دي من السجل بس، والسجل نفسه بيفضل.</div>'
+                                    + '</div><div class="law-row-side law-act-grid">'
+                                    + btn('رفض الإضافة دي', 'sub-reject', { kind: g.kind, id: rec.id, subkey: k, subid: sid }, 'law-btn--quiet law-btn--sm')
+                                    + '</div></div>';
+                            });
+                        });
+                    } else {
+                        html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main"><div class="law-meta">مراجعة على مستوى السجل كله (مفيش تفصيل للإضافات). افتح السجل وراجعه، أو اعتمد.</div></div></div>';
+                    }
+                });
+            });
+        }
         r.groups.forEach((g) => {
             html += '<div class="law-head" style="margin-top:16px"><h2>' + g.title + '</h2><span class="law-head-note">' + g.rows.length + '</span></div>';
             html += g.rows.map((rec) => {
@@ -8251,6 +8295,8 @@ function createApp(root, options) {
             target: el.getAttribute('data-target') || '',
             phone: el.getAttribute('data-phone') || '',
             active: el.getAttribute('data-active') || '',
+            subkey: el.getAttribute('data-subkey') || '',
+            subid: el.getAttribute('data-subid') || '',
         };
         if (act === 'menu') {
             menuOpen = !menuOpen; render();
@@ -8714,6 +8760,24 @@ function createApp(root, options) {
                 auth.portalLog({ clientId: data.id }).then((rows) => { portalLogRows = Array.isArray(rows) ? rows : []; render(); }).catch(() => {});
             }
             render();
+        } else if (act === 'sub-approve' || act === 'sub-reject') {
+            if (!isAdminUser()) { return; }
+            const subAction = act === 'sub-approve' ? 'approve' : 'reject';
+            if (!auth || !auth.subReview || !auth.reloadDoc) { setFlash('مش قادر أوصل للسيرفر دلوقتي'); paintFlash(); return; }
+            setFlash(subAction === 'approve' ? 'بنعتمد الإضافة...' : 'بنشيل الإضافة دي...'); paintFlash();
+            auth.subReview({ kind: data.kind, recordId: data.id, action: subAction, subKey: data.subkey || '', subId: data.subid || '' })
+                .then(function () { return auth.reloadDoc(); })
+                .then(function (doc) {
+                    if (!doc) { throw new Error('تعذر تحديث بيانات المكتب'); }
+                    db = normalize(doc);
+                    render();
+                    setFlash(subAction === 'approve' ? 'الإضافة اتعمدت وفضلت جوه السجل' : 'الإضافة دي اتشالت، والسجل نفسه زي ما هو');
+                    paintFlash();
+                })
+                .catch(function (e) {
+                    setFlash('مش حصل: ' + ((e && e.message) ? e.message : 'حاول تاني'));
+                    paintFlash();
+                });
         } else if (act === 'rec-approve' || act === 'rec-reject') {
             if (!isAdminUser()) { return; }
             const LISTS = { case: db.cases, client: db.clients, session: db.sessions, payment: db.payments, expense: db.expenses, deadline: db.deadlines, note: db.notes, draft: db.drafts, invoice: db.invoices };
@@ -9663,6 +9727,8 @@ function createApp(root, options) {
         }
       },
       adminList: function () { return adminCall(s, { action: 'list' }); },
+      reloadDoc: function () { return loadDoc(s); },
+      subReview: function (p) { return portalRpc(s, 'office_state_sub_review', { p_kind: p.kind, p_record_id: p.recordId, p_action: p.action, p_sub_key: p.subKey || null, p_sub_id: p.subId || null }); },
       portalInvite: function (p) { return portalRpc(s, 'portal_invite', { p_client_id: p.clientId, p_phone: p.phone }).then(function (r) { return r.json(); }); },
       portalRevoke: function (p) { return portalRpc(s, 'portal_revoke', { p_access_id: p.accessId }).then(function (r) { return r.json(); }); },
       portalList: function () { return portalRpc(s, 'portal_list', {}).then(function (r) { return r.json(); }); },
