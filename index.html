@@ -6887,8 +6887,8 @@ function createApp(root, options) {
                                 const item = (Array.isArray(rec[k]) ? rec[k] : []).find((x) => x && x.id === sid) || { id: sid };
                                 html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main">'
                                     + '<div class="law-name">' + esc(subLabel(k)) + ': ' + esc(subItemLabel(k, item)) + '</div>'
-                                    + '<div class="law-meta">رفض الإضافة دي بيشيلها من السجل بس، والسجل بيفضل.</div>'
-                                    + '</div><div class="law-row-side law-act-grid">'
+                                    + '<div class="law-meta">الرفض بيشيل الإضافة دي بس، والسجل بيفضل.</div>'
+                                    + '</div><div class="law-actions">'
                                     + btn('اعتماد', 'sub-approve', { kind: g.kind, id: rec.id }, 'law-btn--primary law-btn--sm')
                                     + btn('رفض', 'sub-reject', { kind: g.kind, id: rec.id, subkey: k, subid: sid }, 'law-btn--quiet law-btn--sm')
                                     + '</div></div>';
@@ -6896,7 +6896,7 @@ function createApp(root, options) {
                         });
                     } else {
                         html += '<div class="law-row" style="margin-inline-start:18px"><div class="law-row-main"><div class="law-meta">مراجعة على مستوى السجل كله (مفيش تفصيل للإضافات). افتح السجل وراجعه، أو اعتمد.</div></div>'
-                            + '<div class="law-row-side law-act-grid">'
+                            + '<div class="law-actions">'
                             + btn('اعتماد', 'sub-approve', { kind: g.kind, id: rec.id }, 'law-btn--primary law-btn--sm')
                             + '</div></div>';
                     }
