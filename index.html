@@ -1328,6 +1328,7 @@ function createApp(root, options) {
     const auth = opts.auth || null;
     let secretList = [];
     const mode = opts.mode || 'file';
+    const serverMode = !!opts.server;
 
     let db = normalize(opts.load ? opts.load() : null);
     let view = 'home';
@@ -1949,7 +1950,7 @@ function createApp(root, options) {
     }
 
     function banner() {
-        if (mode === 'standalone') {
+        if (mode === 'standalone' && !serverMode) {
             return '<div class="law-banner"><div><strong>دي النسخة المحلية على الجهاز ده، مش بيانات المكتب على السيرفر.</strong><br>'
                 + 'أي تعديل هنا مش بيروح للسيرفر ولا بيظهر لحد تاني. للشغل الرسمي سجّل دخولك من شاشة الدخول.</div></div>';
         }
@@ -9837,6 +9838,7 @@ function createApp(root, options) {
     }
     app = window.createApp(root, {
       mode: 'standalone',
+      server: true,
       canPersist: true,
       auth: auth,
       load: function () { return initial || {}; },
