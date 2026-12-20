@@ -1399,6 +1399,9 @@ function createApp(root, options) {
     let logFrom = '';
     let logTo = '';
     let chartRange = 6;
+    let saveRows = null;
+    let saveRowsLoading = false;
+    let saveOpen = false;
 
     /* ---- state helpers ---- */
     function clock() {
@@ -2984,6 +2987,60 @@ function createApp(root, options) {
         return html;
     }
 
+    /* ---- who saved last (admins only; the rows are the audit trail that already exists) ---- */
+    const SAVE_SECTION_LABELS = {
+        cases: 'القضايا', clients: 'الموكلين', sessions: 'الجلسات', tasks: 'المهام', fees: 'الفلوس',
+        documents: 'المستندات', log: 'السجل', trash: 'المحذوفات', library: 'المكتبة', assistant: 'المساعد',
+        reports: 'التقارير', backup: 'النسخ الاحتياطي', dashboard: 'اللوحة'
+    };
+
+    function saveWhen(iso) {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) { return ''; }
+        const day = isoOf(d);
+        const t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+        return day === todayISO() ? ('النهاردة ' + t) : (dmy(day) + ' · ' + t);
+    }
+
+    function saveActorName(id) {
+        const list = (auth && typeof auth.members === 'function') ? (auth.members() || []) : [];
+        const m = list.filter((x) => String(x.user_id) === String(id))[0];
+        return m ? (m.full_name || m.phone || '') : '';
+    }
+
+    function saveWhoCard() {
+        if (!isAdminUser() || !auth || typeof auth.saveHistory !== 'function') { return ''; }
+        if (saveRows === null) {
+            if (!saveRowsLoading) {
+                saveRowsLoading = true;
+                auth.saveHistory(8).then(function (rows) {
+                    saveRows = rows || []; saveRowsLoading = false; render();
+                }, function () {
+                    saveRows = []; saveRowsLoading = false; render();
+                });
+            }
+            return '';
+        }
+        if (!saveRows.length) { return ''; }
+        const last = saveRows[0];
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>آخر حفظ للبيانات</h2></div>';
+        html += '<div class="law-meta">' + esc(saveActorName(last.actor) || 'حساب غير معروف') + ' · ' + esc(saveWhen(last.at)) + ' · نسخة ' + esc(String(last.version || '')) + '</div>';
+        if (saveOpen) {
+            html += saveRows.map(function (r) {
+                const secs = (Array.isArray(r.sections) ? r.sections : []).map(function (x) { return SAVE_SECTION_LABELS[x] || x; });
+                const src = String(r.source || '');
+                const kind = src === 'save' ? '' : (src.indexOf('restore') === 0 ? ' · استعادة نسخة' : '');
+                return '<div class="law-row"><div class="law-row-main"><div class="law-name">' + esc(saveActorName(r.actor) || 'حساب غير معروف') + '</div>'
+                    + '<div class="law-meta">' + esc(saveWhen(r.at)) + ' · نسخة ' + esc(String(r.version || ''))
+                    + (secs.length ? ' · ' + esc(secs.join('، ')) : '') + kind + '</div></div></div>';
+            }).join('');
+        }
+        html += '<div class="law-actions" style="margin-top:8px">'
+            + btn(saveOpen ? 'اقفل' : 'آخر ' + saveRows.length + ' عمليات حفظ', 'save-who', {}, 'law-btn--quiet law-btn--sm') + '</div>';
+        html += '</div>';
+        return html;
+    }
+
     function viewHome() {
         const allowed = visibleTabs().map((t) => t[0]);
         const labels = {};
@@ -3000,6 +3057,7 @@ function createApp(root, options) {
         html += sessionsAlert();
         html += todaySummaryCard();
         html += staleCard();
+        html += saveWhoCard();
         const urgent = (db.deadlines || []).filter((dl) => { const l = deadlineDaysLeft(dl); return l !== null && l <= 7; });
         if (urgent.length) {
             html += '<div class="law-panel law-home-sessions" style="border-color:#f3c6c1;background:#fdecea"><div class="law-panel-head"><h2 style="color:#8c1d18">مواعيد قاربة</h2><span class="law-head-note" style="color:#8c1d18">' + urgent.length + '</span></div>';
@@ -9045,6 +9103,8 @@ function createApp(root, options) {
         } else if (act === 'trash-purge-yes') {
             purgeTrashEntry(data.id);
             pendingDelete = null; save(); render(); setFlash('اتمسح نهائي');
+        } else if (act === 'save-who') {
+            saveOpen = !saveOpen; render();
         } else if (act === 'stale-days') {
             db.office.staleDays = Number(data.id) || 30;
             save(); render(); setFlash('بقى بعد ' + staleDays() + ' يوم');
@@ -9940,6 +10000,11 @@ function createApp(root, options) {
         }
       },
       adminList: function () { return adminCall(s, { action: 'list' }); },
+      saveHistory: function (n) {
+        return fetch(SUPA + '/rest/v1/office_state_audit?office_id=eq.' + member.office_id + '&select=at,actor,version,sections,source&order=at.desc&limit=' + (n || 8), { headers: hdrs(s.access_token) })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (rows) { return Array.isArray(rows) ? rows : []; });
+      },
       reloadDoc: function () { return loadDoc(s); },
       subReview: function (p) { return portalRpc(s, 'office_state_sub_review', { p_kind: p.kind, p_record_id: p.recordId, p_action: p.action, p_sub_key: p.subKey || null, p_sub_id: p.subId || null }); },
       portalInvite: function (p) { return portalRpc(s, 'portal_invite', { p_client_id: p.clientId, p_phone: p.phone }).then(function (r) { return r.json(); }); },
