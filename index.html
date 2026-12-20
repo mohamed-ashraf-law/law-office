@@ -9409,15 +9409,29 @@ function createApp(root, options) {
     var payload = { action: 'save', doc: doc };
     if (!force && stateVersion !== null) payload.version = stateVersion;
     var attempt = 0;
+    var refreshed = false;
     function trySave() {
-      return officeApi(s, payload).then(function (j) {
+      // A tab can sit open for hours: renew the token before the request instead of
+      // letting the save fail on an expired one.
+      var ready = tokenNeedsRefresh(s) ? refreshNow(s) : Promise.resolve(s);
+      return ready.then(function () {
+        return officeApi(s, payload);
+      }).then(function (j) {
         if (j && typeof j.version === 'number') stateVersion = j.version;
         return j;
       }).catch(function (e) {
-        // 409 = a newer copy exists on another device: never auto-retry, the
-        // conflict screen lets the user choose. 401/403 = session/permission:
-        // retrying cannot help. Everything else (network drop, 5xx) retries.
         var st = e && e.status;
+        // One refresh and one retry when the server says the session is not valid any more.
+        // A second 401 is a real session problem, not something to loop on.
+        if (st === 401 && !refreshed) {
+          refreshed = true;
+          return refreshNow(s).then(function (ok) {
+            if (!ok) { throw e; }
+            return trySave();
+          });
+        }
+        // 400 (validation), 409 (a newer copy on another device) and 403 (permission)
+        // are answers, not failures to retry: the caller shows them as they are.
         if (st === 400 || st === 409 || st === 401 || st === 403 || attempt >= 4) { throw e; }
         attempt += 1;
         return new Promise(function (res) { setTimeout(res, Math.pow(2, attempt - 1) * 1000); }).then(trySave);
@@ -10012,6 +10026,35 @@ function createApp(root, options) {
     }).then(function (r) {
       return r.json().then(function (j) { return (r.ok && j && j.access_token) ? j : null; });
     }).catch(function () { return null; });
+  }
+  /* ---- keeping a long-open tab signed in ---- */
+  var REFRESH_MARGIN_MS = 120000; // renew two minutes before the token runs out
+  var refreshInFlight = null;
+  function tokenNeedsRefresh(s) {
+    if (!s || !s.access_token) { return false; }
+    if (!s.expires_at) { return false; } // no expiry recorded: let the server answer, then 401 handles it
+    return (s.expires_at * 1000) - Date.now() < REFRESH_MARGIN_MS;
+  }
+  function refreshNow(s) {
+    if (!s || !s.refresh_token) { return Promise.resolve(null); }
+    if (refreshInFlight) { return refreshInFlight; }
+    refreshInFlight = fetch(SUPA + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        refreshInFlight = null;
+        if (!r.ok || !j || !j.access_token) { return null; }
+        var keepLoginAt = s.loginAt;
+        // every closure in this tab holds this same object, so a renewed token is
+        // picked up everywhere without re-mounting the app
+        Object.keys(j).forEach(function (k) { s[k] = j[k]; });
+        if (keepLoginAt && !s.loginAt) { s.loginAt = keepLoginAt; }
+        setSession(s);
+        return s;
+      });
+    }).catch(function () { refreshInFlight = null; return null; });
+    return refreshInFlight;
   }
   function showBoot(on) {
     var form = document.getElementById('law-gate-form');
