@@ -641,16 +641,6 @@ select.law-input { appearance: none; background-image: none; padding-inline-end:
 .law-drawer-list{display:flex;flex-direction:column;gap:2px;flex:1 1 auto}
 .law-drawer-item{display:flex;align-items:center;min-height:46px;border:0;background:transparent;font:inherit;font-size:15px;text-align:right;padding:0 12px;border-radius:11px;color:var(--law-ink);cursor:pointer;width:100%}
 .law-drawer-item.is-on{background:var(--law-sand);font-weight:600}
-.law-nav-group{margin:2px 0}
-.law-nav-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:700;color:var(--law-ink2);text-align:right;padding:0 12px;border-radius:11px;cursor:pointer}
-.law-nav-group-head:active{background:#faf8f7}
-.law-nav-group-meta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
-.law-nav-group-n{font-size:11px;color:var(--law-ink3);background:var(--law-sand);border-radius:9px;padding:1px 7px;min-width:18px;text-align:center}
-.law-nav-group-caret{font-size:10px;color:var(--law-ink3);transition:transform .15s ease;display:inline-block}
-.law-nav-group.is-open .law-nav-group-caret{transform:rotate(180deg)}
-.law-nav-group-items{display:none}
-.law-nav-group.is-open .law-nav-group-items{display:block}
-.law-nav-group-items .law-drawer-item{padding-inline-start:24px;font-size:14.5px;min-height:42px}
 .law-drawer-foot{font-size:12px;color:var(--law-ink3);padding-top:10px;border-top:1px solid var(--law-rule);margin-top:8px}
 .law-perms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
 @media(min-width:620px){.law-perms{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -949,6 +939,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/criminal.js"></script>
 <script src="./data/civil.js"></script>
 <script src="./data/commercial.js"></script>
+<script src="./data/personal.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
@@ -961,6 +952,8 @@ const CRIMINAL = window.CRIMINAL_DATA || {};
 const CIVIL = window.CIVIL_DATA || {};
 
 const COMMERCIAL = window.COMMERCIAL_DATA || {};
+
+const PERSONAL = window.PERSONAL_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2050,6 +2043,7 @@ function createApp(root, options) {
         ['criminal', 'الإجراءات الجنائية', 'procedures'],
         ['civil', 'المدني', 'procedures'],
         ['commercial', 'التجاري', 'procedures'],
+        ['personal', 'الأحوال الشخصية', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
         ['review', 'المراجعة', 'team'],
@@ -2058,18 +2052,6 @@ function createApp(root, options) {
         ['office', 'بيانات المكتب', 'team'],
         ['backup', 'نسخة احتياطية', 'backup'],
     ];
-
-    /* The drawer reads these groups: one name for things that do the same job.
-       Anything not listed here still shows, in «أخرى», so nothing is ever lost. */
-    const NAV_GROUPS = [
-        { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
-        { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
-        { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
-        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial'] },
-        { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
-        { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
-    ];
-    let navOpen = {};
 
     const PERMS = [
         ['dashboard', 'لوحة التحكم'],
@@ -2143,42 +2125,15 @@ function createApp(root, options) {
             + '<button type="button" class="law-nav-link" data-act="tab" data-view="' + (view === 'home' ? 'dash' : 'home') + '">' + (view === 'home' ? 'لوحة التحكم' : 'الرئيسية') + '</button></div>';
     }
 
-    function drawerItem(t) {
-        return '<button type="button" class="law-drawer-item' + (view === t[0] ? ' is-on' : '') + '" data-act="tab" data-view="' + t[0] + '">' + esc(t[1]) + '</button>';
-    }
-
-    function drawerGroup(key, title, tabs) {
-        const keys = tabs.map((t) => t[0]);
-        const open = (key in navOpen) ? !!navOpen[key] : (keys.indexOf(view) >= 0);
-        return '<div class="law-nav-group' + (open ? ' is-open' : '') + '">'
-            + '<button type="button" class="law-nav-group-head" data-act="nav-group" data-id="' + esc(key) + '">'
-            + '<span class="law-nav-group-title">' + esc(title) + '</span>'
-            + '<span class="law-nav-group-meta"><span class="law-nav-group-n">' + tabs.length + '</span>'
-            + '<span class="law-nav-group-caret">▾</span></span></button>'
-            + '<div class="law-nav-group-items">' + tabs.map(drawerItem).join('') + '</div></div>';
-    }
-
     function drawer() {
         const who = auth ? (auth.memberName || '') : '';
-        const vis = visibleTabs();
-        const byKey = {};
-        vis.forEach((t) => { byKey[t[0]] = t; });
-        const top = ['home', 'dash'].filter((k) => byKey[k]).map((k) => byKey[k]);
-        const claimed = {};
-        NAV_GROUPS.forEach((g) => g.items.forEach((k) => { claimed[k] = 1; }));
-        const rest = vis.filter((t) => top.indexOf(t) < 0 && !claimed[t[0]]);
-        let list = top.map(drawerItem).join('');
-        NAV_GROUPS.forEach((g) => {
-            const tabs = g.items.filter((k) => byKey[k]).map((k) => byKey[k]);
-            if (!tabs.length) { return; }
-            list += drawerGroup(g.key, g.title, tabs);
-        });
-        if (rest.length) { list += drawerGroup('other', 'أخرى', rest); }
         return '<div class="law-drawer' + (menuOpen ? ' law-drawer--open' : '') + '">'
             + '<div class="law-drawer-scrim" data-act="menu"></div>'
             + '<div class="law-drawer-panel">'
             + '<div class="law-drawer-head">' + esc(auth && auth.officeName ? auth.officeName : 'مكتب المحاماة') + '</div>'
-            + '<nav class="law-drawer-list">' + list + '</nav>'
+            + '<nav class="law-drawer-list">' + visibleTabs().map((t) =>
+                '<button type="button" class="law-drawer-item' + (view === t[0] ? ' is-on' : '') + '" data-act="tab" data-view="' + t[0] + '">' + esc(t[1]) + '</button>'
+            ).join('') + '</nav>'
             + (who ? '<div class="law-drawer-foot">' + esc(who) + (isAdminUser() ? '' : ' · حساب موظف: يضيف بس، والتعديل والحذف للأدمن') + '</div>' : '')
             + '</div></div>';
     }
@@ -2570,6 +2525,7 @@ function createApp(root, options) {
         if (view === 'criminal') return viewCriminal();
         if (view === 'civil') return viewCivil();
         if (view === 'commercial') return viewCommercial();
+        if (view === 'personal') return viewPersonal();
         if (view === 'home') return viewHome();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -2798,7 +2754,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2821,7 +2777,8 @@ function createApp(root, options) {
         companies: 'M4 20h16M6 20V9h12v11M9 9V5h6v4M10 13h4M10 17h4',
         criminal: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4',
         civil: 'M12 4v16M5 8h14M7 8l-3 6h6zM17 8l-3 6h6zM8 20h8',
-        commercial: 'M3 7h18v4H3zM5 11v9h14v-9M9 20v-5h6v5M7 4h10l1 3H6z'
+        commercial: 'M3 7h18v4H3zM5 11v9h14v-9M9 20v-5h6v5M7 4h10l1 3H6z',
+        personal: 'M12 20s-6-4-6-9a3.5 3.5 0 016-2 3.5 3.5 0 016 2c0 5-6 9-6 9z'
     };
 
     function tileIcon(id) {
@@ -3644,13 +3601,15 @@ function createApp(root, options) {
     }
 
     /* ---- legal branch guides: المدني دلوقتي، وباقي الفروع بنفس الشكل ---- */
-    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL };
-    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري' };
+    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, personal: PERSONAL };
+    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', personal: 'الأحوال الشخصية' };
     const BRANCH_INTRO = {
         civil: 'اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل ميعاد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.',
         commercial: 'نفس الشكل: اضغط السهم يفتح أوراق الإجراء وخطواته ومواعيده بمادتها، والتنويه تحت الاسم بيصحح الشائع الغلط. الشيك والكمبيالة والإفلاس والسجل التجاري والوكالة التجارية كلهم هنا.'
+,
+        personal: 'دعاوى محاكم الأسرة بنفس الشكل: النفقة والتطليق والخلع والحضانة والمهر وتنفيذ أحكام الأسرة والإشهاد بالوفاة والوراثة، وكل ميعاد جنبه مادته من قانون ١ لسنة ٢٠٠٠ وقوانين الأحوال الشخصية.'
     };
-    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' } };
+    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, personal: { open: {}, how: '' } };
 
     function branchHowHtml(branch, key, howKey) {
         const st = BRANCH_STATE[branch];
@@ -3768,6 +3727,10 @@ function createApp(root, options) {
 
     function viewCommercial() {
         return branchView('commercial');
+    }
+
+    function viewPersonal() {
+        return branchView('personal');
     }
 
     function procList() {
@@ -3997,6 +3960,9 @@ function createApp(root, options) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>التجاري بالتفصيل</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="commercial">افتح القسم</button></div>'
                 + '<div class="law-form-intro">' + esc('الشيك بدون رصيد والمطالبة بقيمته، والكمبيالة والسند لأمر، وإعادة الهيكلة والصلح الواقي والإفلاس، والوكالة التجارية، والسجل التجاري، والطعن في الأحكام الاقتصادية، كلها في تبويب «التجاري».') + '</div></div>';
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>الأحوال الشخصية بالتفصيل</h2>'
+                + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="personal">افتح القسم</button></div>'
+                + '<div class="law-form-intro">' + esc('النفقة والتطليق للضرر والخلع والحضانة والرؤية والمهر والحبس لامتناع النفقة والإشهاد بالوفاة والوراثة، كلها في تبويب «الأحوال الشخصية» بأوراقها وخطواتها والمواعيد بمادتها.') + '</div></div>';
         }
         html += filingDisclaimer();
         html += '<input class="law-input" id="law-proc-search" type="search" placeholder="دوّر على نوع القضية أو الخطوة" value="' + esc(procQuery) + '" data-proc-search="1" />';
@@ -8846,8 +8812,6 @@ function createApp(root, options) {
         };
         if (act === 'menu') {
             menuOpen = !menuOpen; render();
-        } else if (act === 'nav-group') {
-            navOpen[data.id] = !navOpen[data.id]; render();
         } else if (act === 'tab') {
             if (data.view !== 'companies') { procFamily = ''; }
             view = data.view; form = null; pendingDelete = null; wipeAsk = false; importAsk = false; menuOpen = false; render();
