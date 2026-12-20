@@ -1401,6 +1401,12 @@ function createApp(root, options) {
         return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     }
 
+    function isInvalidDoc(e) {
+        const b = (e && e.body) || {};
+        const s = [b.error, b.code, b.message, (e && e.message) || ''].filter(Boolean).join(' ');
+        return String(s).indexOf('invalid_doc') >= 0;
+    }
+
     function save() {
         try {
             const out = opts.save ? opts.save(db) : null;
@@ -1418,6 +1424,9 @@ function createApp(root, options) {
                     if (e && e.status === 409) {
                         lastSave = 'في تعديل أحدث من جهاز تاني';
                         showConflict(e.body || {});
+                    } else if (isInvalidDoc(e)) {
+                        lastSave = 'السيرفر رفض حفظ البيانات: شكل الملف مش مطابق للمعتاد (invalid_doc). تعديلك لسه على الشاشة وما ضاعش، بس محتاج مراجعة قبل ما يتحفظ';
+                        setFlash(lastSave);
                     } else {
                         lastSave = 'الحفظ فشل بعد كذا محاولة — شيك على النت وعدّل أي حاجة عشان يحاول تاني';
                         setFlash(lastSave);
@@ -9382,7 +9391,7 @@ function createApp(root, options) {
         // conflict screen lets the user choose. 401/403 = session/permission:
         // retrying cannot help. Everything else (network drop, 5xx) retries.
         var st = e && e.status;
-        if (st === 409 || st === 401 || st === 403 || attempt >= 4) { throw e; }
+        if (st === 400 || st === 409 || st === 401 || st === 403 || attempt >= 4) { throw e; }
         attempt += 1;
         return new Promise(function (res) { setTimeout(res, Math.pow(2, attempt - 1) * 1000); }).then(trySave);
       });
