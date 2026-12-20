@@ -938,6 +938,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/formation.js"></script>
 <script src="./data/criminal.js"></script>
 <script src="./data/civil.js"></script>
+<script src="./data/commercial.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
@@ -948,6 +949,8 @@ const FORMATION = window.FORMATION_DATA || {};
 const CRIMINAL = window.CRIMINAL_DATA || {};
 
 const CIVIL = window.CIVIL_DATA || {};
+
+const COMMERCIAL = window.COMMERCIAL_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2036,6 +2039,7 @@ function createApp(root, options) {
         ['companies', 'الشركات التجارية', 'procedures'],
         ['criminal', 'الإجراءات الجنائية', 'procedures'],
         ['civil', 'المدني', 'procedures'],
+        ['commercial', 'التجاري', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
         ['review', 'المراجعة', 'team'],
@@ -2516,6 +2520,7 @@ function createApp(root, options) {
         if (view === 'companies') return viewCompanies();
         if (view === 'criminal') return viewCriminal();
         if (view === 'civil') return viewCivil();
+        if (view === 'commercial') return viewCommercial();
         if (view === 'home') return viewHome();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -2744,7 +2749,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2766,7 +2771,8 @@ function createApp(root, options) {
         team: 'M12 11a3 3 0 100-6 3 3 0 000 6zM5 20a7 7 0 0114 0M18 8l1.5 1 1.5-1',
         companies: 'M4 20h16M6 20V9h12v11M9 9V5h6v4M10 13h4M10 17h4',
         criminal: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4',
-        civil: 'M12 4v16M5 8h14M7 8l-3 6h6zM17 8l-3 6h6zM8 20h8'
+        civil: 'M12 4v16M5 8h14M7 8l-3 6h6zM17 8l-3 6h6zM8 20h8',
+        commercial: 'M3 7h18v4H3zM5 11v9h14v-9M9 20v-5h6v5M7 4h10l1 3H6z'
     };
 
     function tileIcon(id) {
@@ -3589,12 +3595,13 @@ function createApp(root, options) {
     }
 
     /* ---- legal branch guides: المدني دلوقتي، وباقي الفروع بنفس الشكل ---- */
-    const BRANCH_DATA = { civil: CIVIL };
-    const BRANCH_TITLES = { civil: 'المدني' };
+    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL };
+    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري' };
     const BRANCH_INTRO = {
-        civil: 'اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل ميعاد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.'
+        civil: 'اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل ميعاد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.',
+        commercial: 'نفس الشكل: اضغط السهم يفتح أوراق الإجراء وخطواته ومواعيده بمادتها، والتنويه تحت الاسم بيصحح الشائع الغلط. الشيك والكمبيالة والإفلاس والسجل التجاري والوكالة التجارية كلهم هنا.'
     };
-    const BRANCH_STATE = { civil: { open: {}, how: '' } };
+    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' } };
 
     function branchHowHtml(branch, key, howKey) {
         const st = BRANCH_STATE[branch];
@@ -3708,6 +3715,10 @@ function createApp(root, options) {
 
     function viewCivil() {
         return branchView('civil');
+    }
+
+    function viewCommercial() {
+        return branchView('commercial');
     }
 
     function procList() {
@@ -3934,6 +3945,9 @@ function createApp(root, options) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>المدني بالتفصيل</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="civil">افتح القسم</button></div>'
                 + '<div class="law-form-intro">' + esc('صحيفة الدعوى وأمر الأداء والأوامر على العرائض والاستئناف والالتماس والنقض والإشكال والحجز والتنفيذ على العقار والتحكيم، كلها في تبويب «المدني» بأوراقها وخطواتها والمواعيد بمادتها.') + '</div></div>';
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>التجاري بالتفصيل</h2>'
+                + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="commercial">افتح القسم</button></div>'
+                + '<div class="law-form-intro">' + esc('الشيك بدون رصيد والمطالبة بقيمته، والكمبيالة والسند لأمر، وإعادة الهيكلة والصلح الواقي والإفلاس، والوكالة التجارية، والسجل التجاري، والطعن في الأحكام الاقتصادية، كلها في تبويب «التجاري».') + '</div></div>';
         }
         html += filingDisclaimer();
         html += '<input class="law-input" id="law-proc-search" type="search" placeholder="دوّر على نوع القضية أو الخطوة" value="' + esc(procQuery) + '" data-proc-search="1" />';
