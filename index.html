@@ -3799,6 +3799,11 @@ function createApp(root, options) {
             html += formationBlock();
             html += '<div class="law-head law-head--sub"><h2>باقي إجراءات الشركات</h2></div>';
         }
+        if (!procFamily) {
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>الإجراءات الجنائية بالتفصيل</h2>'
+                + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="criminal">افتح القسم</button></div>'
+                + '<div class="law-form-intro">' + esc('الجنح المباشرة والجنايات والاستئناف والمعارضة والنقض والحبس الاحتياطي لها قسم كامل بأوراقها وخطواتها ومواعيدها ومادتها، تحت تبويب «الإجراءات الجنائية».') + '</div></div>';
+        }
         html += filingDisclaimer();
         html += '<input class="law-input" id="law-proc-search" type="search" placeholder="دوّر على نوع القضية أو الخطوة" value="' + esc(procQuery) + '" data-proc-search="1" />';
         html += '<div id="law-proc-list">' + procList() + '</div>';
