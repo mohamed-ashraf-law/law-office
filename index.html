@@ -3503,6 +3503,12 @@ function createApp(root, options) {
             html += '<div class="law-form-sec"><h3 class="law-form-h">ملاحظات</h3><ul class="law-form-list">'
                 + it.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul></div>';
         }
+        if ((it.next || []).length) {
+            html += '<div class="law-form-sec"><h3 class="law-form-h">بعد ١ أكتوبر ٢٠٢٧ — مش ساري</h3><ul class="law-form-list">'
+                + it.next.map((x) => '<li>' + esc((x && x.t) || '')
+                    + ((x && x.ref) ? '<span class="law-dl-ref">' + esc(x.ref) + '</span>' : '') + '</li>').join('')
+                + '</ul></div>';
+        }
         html += formationSources(it.sources);
         return html + '</div>';
     }
