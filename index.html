@@ -918,6 +918,9 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-note{margin-top:9px;background:#fdf6ec;border:1px solid #ecd9b8;border-radius:12px;padding:9px 12px}
 .law-note-tag{display:inline-block;font-size:11px;font-weight:700;color:#8a5a12;background:#f6e3c4;border-radius:999px;padding:1px 9px;margin-bottom:5px}
 .law-note p{margin:0;font-size:13px;line-height:1.8;color:#5a421c}
+.law-how{margin-top:7px;border-inline-start:3px solid #cfd8e3;background:#f6f8fb;border-radius:8px;padding:7px 10px;display:flex;gap:8px;align-items:flex-start}
+.law-how-tag{flex:0 0 auto;font-size:11px;font-weight:700;color:#3f5b7a;background:#e4ecf6;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.law-how-txt{font-size:12.5px;line-height:1.75;color:#41505f}
 </style>
 
 <div id="root"></div>
@@ -3298,20 +3301,33 @@ function createApp(root, options) {
             + '</div></div>';
     }
 
+    function formationHow(key) {
+        const m = FORMATION.how || {};
+        const text = key ? m[key] : '';
+        if (!text) { return ''; }
+        return '<div class="law-how"><span class="law-how-tag">إزاي تجيبه</span><span class="law-how-txt">' + esc(text) + '</span></div>';
+    }
+
     function formationBody(it) {
         let html = '<div class="law-form">';
         html += '<p class="law-form-lead">' + esc(it.short || '') + '</p>';
         html += formationNote(it.warn);
         if ((it.docs || []).length) {
             html += '<div class="law-form-sec"><h3 class="law-form-h">المستندات</h3><ul class="law-form-list">'
-                + it.docs.map((d) => '<li>' + esc(d) + '</li>').join('') + '</ul></div>';
+                + it.docs.map((d) => {
+                    const t = typeof d === 'string' ? d : ((d && d.t) || '');
+                    const h = typeof d === 'string' ? '' : ((d && d.how) || '');
+                    const w = typeof d === 'string' ? '' : ((d && d.warn) || '');
+                    return '<li>' + esc(t) + formationHow(h) + formationNote(w) + '</li>';
+                }).join('') + '</ul></div>';
         }
         if ((it.steps || []).length) {
             html += '<div class="law-form-sec"><h3 class="law-form-h">الخطوات</h3><ol class="law-form-list law-form-list--num">'
                 + it.steps.map((s) => {
                     const t = typeof s === 'string' ? s : ((s && s.t) || '');
+                    const h = typeof s === 'string' ? '' : ((s && s.how) || '');
                     const w = typeof s === 'string' ? '' : ((s && s.warn) || '');
-                    return '<li>' + esc(t) + formationNote(w) + '</li>';
+                    return '<li>' + esc(t) + formationHow(h) + formationNote(w) + '</li>';
                 }).join('') + '</ol></div>';
         }
         if ((it.notes || []).length) {
