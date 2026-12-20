@@ -918,9 +918,11 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-note{margin-top:9px;background:#fdf6ec;border:1px solid #ecd9b8;border-radius:12px;padding:9px 12px}
 .law-note-tag{display:inline-block;font-size:11px;font-weight:700;color:#8a5a12;background:#f6e3c4;border-radius:999px;padding:1px 9px;margin-bottom:5px}
 .law-note p{margin:0;font-size:13px;line-height:1.8;color:#5a421c}
-.law-how{margin-top:7px;border-inline-start:3px solid #cfd8e3;background:#f6f8fb;border-radius:8px;padding:7px 10px;display:flex;gap:8px;align-items:flex-start}
-.law-how-tag{flex:0 0 auto;font-size:11px;font-weight:700;color:#3f5b7a;background:#e4ecf6;border-radius:999px;padding:1px 8px;white-space:nowrap}
-.law-how-txt{font-size:12.5px;line-height:1.75;color:#41505f}
+.law-how{margin-top:7px;border:1px solid #dfe6ef;background:#f7f9fc;border-radius:10px;overflow:hidden}
+.law-how-head{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;padding:7px 10px;font:inherit;cursor:pointer;text-align:right;color:#3f5b7a}
+.law-how-label{flex:1 1 auto;font-size:12.5px;font-weight:700}
+.law-how .law-group-arrow{font-size:15px;direction:ltr;unicode-bidi:isolate}
+.law-how-body{padding:8px 10px 9px;font-size:12.5px;line-height:1.85;color:#41505f;border-top:1px solid #e6ecf4;margin-top:2px}
 </style>
 
 <div id="root"></div>
@@ -3223,6 +3225,7 @@ function createApp(root, options) {
     let procQuery = '';
     let procOpen = {};
     let formOpen = {};
+    let howOpen = '';
 
     function filingSource(id) {
         const list = FILING_DATA.sources || [];
@@ -3301,11 +3304,17 @@ function createApp(root, options) {
             + '</div></div>';
     }
 
-    function formationHow(key) {
+    function formationHow(key, howKey) {
         const m = FORMATION.how || {};
-        const text = key ? m[key] : '';
+        const text = howKey ? m[howKey] : '';
         if (!text) { return ''; }
-        return '<div class="law-how"><span class="law-how-tag">إزاي تجيبه</span><span class="law-how-txt">' + esc(text) + '</span></div>';
+        const open = howOpen === key;
+        return '<div class="law-how">'
+            + '<button type="button" class="law-how-head" data-act="how-toggle" data-id="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">'
+            + '<span class="law-how-label">إزاي تجيبه</span>'
+            + '<span class="law-group-arrow' + (open ? ' is-open' : '') + '">‹</span></button>'
+            + (open ? '<div class="law-how-body">' + esc(text) + '</div>' : '')
+            + '</div>';
     }
 
     function formationBody(it) {
@@ -3314,20 +3323,20 @@ function createApp(root, options) {
         html += formationNote(it.warn);
         if ((it.docs || []).length) {
             html += '<div class="law-form-sec"><h3 class="law-form-h">المستندات</h3><ul class="law-form-list">'
-                + it.docs.map((d) => {
+                + it.docs.map((d, i) => {
                     const t = typeof d === 'string' ? d : ((d && d.t) || '');
                     const h = typeof d === 'string' ? '' : ((d && d.how) || '');
                     const w = typeof d === 'string' ? '' : ((d && d.warn) || '');
-                    return '<li>' + esc(t) + formationHow(h) + formationNote(w) + '</li>';
+                    return '<li>' + esc(t) + formationHow(it.id + '|d' + String(i), h) + formationNote(w) + '</li>';
                 }).join('') + '</ul></div>';
         }
         if ((it.steps || []).length) {
             html += '<div class="law-form-sec"><h3 class="law-form-h">الخطوات</h3><ol class="law-form-list law-form-list--num">'
-                + it.steps.map((s) => {
+                + it.steps.map((s, i) => {
                     const t = typeof s === 'string' ? s : ((s && s.t) || '');
                     const h = typeof s === 'string' ? '' : ((s && s.how) || '');
                     const w = typeof s === 'string' ? '' : ((s && s.warn) || '');
-                    return '<li>' + esc(t) + formationHow(h) + formationNote(w) + '</li>';
+                    return '<li>' + esc(t) + formationHow(it.id + '|s' + String(i), h) + formationNote(w) + '</li>';
                 }).join('') + '</ol></div>';
         }
         if ((it.notes || []).length) {
@@ -8707,6 +8716,8 @@ function createApp(root, options) {
             procOpen[data.id] = !procOpen[data.id]; render();
         } else if (act === 'form-toggle') {
             formOpen[data.id] = !formOpen[data.id]; render();
+        } else if (act === 'how-toggle') {
+            howOpen = (howOpen === data.id) ? '' : data.id; render();
         } else if (act === 'fee-group') {
             feeOpen[data.id] = !feeOpen[data.id]; render();
         } else if (act === 'fee-bulk-quick') {
