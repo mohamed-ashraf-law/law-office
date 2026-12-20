@@ -923,6 +923,12 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-how-label{flex:1 1 auto;font-size:12.5px;font-weight:700}
 .law-how .law-group-arrow{font-size:15px;direction:ltr;unicode-bidi:isolate}
 .law-how-body{padding:8px 10px 9px;font-size:12.5px;line-height:1.85;color:#41505f;border-top:1px solid #e6ecf4;margin-top:2px}
+/* ---- الإجراءات الجنائية ---- */
+.law-dl-ref{display:inline-block;font-size:11px;font-weight:700;color:#3f5b7a;background:#eef3f9;border:1px solid #dbe5f0;border-radius:999px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle;white-space:nowrap}
+.law-next{margin-top:12px;border:1px dashed #cdd8e6;border-radius:12px;padding:11px 12px 12px;background:#f8fafd}
+.law-next-h{margin:0 0 6px;font-size:13px;font-weight:700;color:#31506f}
+.law-next-p{margin:0 0 9px;font-size:12.5px;line-height:1.8;color:#4a5b6c}
+.law-lawtag{display:inline-block;font-size:11px;font-weight:700;color:#31506f;background:#e8eff7;border-radius:999px;padding:1px 9px;margin-bottom:6px}
 </style>
 
 <div id="root"></div>
@@ -930,12 +936,15 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/templates.js"></script>
 <script src="./data/fees.js"></script>
 <script src="./data/formation.js"></script>
+<script src="./data/criminal.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
 const FEES_2027 = window.FEES_2027 || {};
 
 const FORMATION = window.FORMATION_DATA || {};
+
+const CRIMINAL = window.CRIMINAL_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2022,6 +2031,7 @@ function createApp(root, options) {
         ['search', 'بحث', 'search'],
         ['procedures', 'الخطوات والإجراءات', 'procedures'],
         ['companies', 'الشركات التجارية', 'procedures'],
+        ['criminal', 'الإجراءات الجنائية', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
         ['review', 'المراجعة', 'team'],
@@ -2500,6 +2510,7 @@ function createApp(root, options) {
         if (view === 'team') return viewTeam();
         if (view === 'office') return viewOffice();
         if (view === 'companies') return viewCompanies();
+        if (view === 'criminal') return viewCriminal();
         if (view === 'home') return viewHome();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -2728,7 +2739,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2748,7 +2759,8 @@ function createApp(root, options) {
         search: 'M11 11a5 5 0 100 .01M16 16l4 4',
         backup: 'M7 17a4 4 0 010-8 5 5 0 019.6-1.5A3.5 3.5 0 0117 17H7zM12 10v5M10 13l2 2 2-2',
         team: 'M12 11a3 3 0 100-6 3 3 0 000 6zM5 20a7 7 0 0114 0M18 8l1.5 1 1.5-1',
-        companies: 'M4 20h16M6 20V9h12v11M9 9V5h6v4M10 13h4M10 17h4'
+        companies: 'M4 20h16M6 20V9h12v11M9 9V5h6v4M10 13h4M10 17h4',
+        criminal: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4'
     };
 
     function tileIcon(id) {
@@ -3431,6 +3443,137 @@ function createApp(root, options) {
                 + '</div>';
         }).join('');
         return html + '</div>';
+    }
+
+    /* ---- criminal procedures: 150/1950 is the code in force; 174/2025 starts 1 Oct 2027 ---- */
+    let crimOpen = {};
+    let crimHow = '';
+
+    function criminalItem(id) {
+        const list = CRIMINAL.items || [];
+        for (let i = 0; i < list.length; i += 1) { if (list[i].id === id) { return list[i]; } }
+        return null;
+    }
+
+    function criminalHow(key, howKey) {
+        const m = CRIMINAL.how || {};
+        const text = howKey ? m[howKey] : '';
+        if (!text) { return ''; }
+        const open = crimHow === key;
+        return '<div class="law-how">'
+            + '<button type="button" class="law-how-head" data-act="crim-how" data-id="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">'
+            + '<span class="law-how-label">إزاي تجيبه</span>'
+            + '<span class="law-group-arrow' + (open ? ' is-open' : '') + '">‹</span></button>'
+            + (open ? '<div class="law-how-body">' + esc(text) + '</div>' : '')
+            + '</div>';
+    }
+
+    function criminalDeadlines(list) {
+        if (!list || !list.length) { return ''; }
+        return '<div class="law-form-sec"><h3 class="law-form-h">المواعيد والمُدد</h3><ul class="law-form-list">'
+            + list.map((d) => '<li>' + esc((d && d.t) || '')
+                + ((d && d.ref) ? '<span class="law-dl-ref">' + esc(d.ref) + '</span>' : '') + '</li>').join('')
+            + '</ul></div>';
+    }
+
+    function criminalBody(it) {
+        let html = '<div class="law-form">';
+        html += '<p class="law-form-lead">' + esc(it.short || '') + '</p>';
+        html += formationNote(it.warn);
+        if ((it.docs || []).length) {
+            html += '<div class="law-form-sec"><h3 class="law-form-h">الأوراق المطلوبة</h3><ul class="law-form-list">'
+                + it.docs.map((d, i) => {
+                    const t = typeof d === 'string' ? d : ((d && d.t) || '');
+                    const h = typeof d === 'string' ? '' : ((d && d.how) || '');
+                    const w = typeof d === 'string' ? '' : ((d && d.warn) || '');
+                    return '<li>' + esc(t) + criminalHow(it.id + '|d' + String(i), h) + formationNote(w) + '</li>';
+                }).join('') + '</ul></div>';
+        }
+        if ((it.steps || []).length) {
+            html += '<div class="law-form-sec"><h3 class="law-form-h">الخطوات بالترتيب</h3><ol class="law-form-list law-form-list--num">'
+                + it.steps.map((st, i) => {
+                    const t = typeof st === 'string' ? st : ((st && st.t) || '');
+                    const h = typeof st === 'string' ? '' : ((st && st.how) || '');
+                    const w = typeof st === 'string' ? '' : ((st && st.warn) || '');
+                    return '<li>' + esc(t) + criminalHow(it.id + '|s' + String(i), h) + formationNote(w) + '</li>';
+                }).join('') + '</ol></div>';
+        }
+        html += criminalDeadlines(it.deadlines);
+        if ((it.notes || []).length) {
+            html += '<div class="law-form-sec"><h3 class="law-form-h">ملاحظات</h3><ul class="law-form-list">'
+                + it.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul></div>';
+        }
+        html += formationSources(it.sources);
+        return html + '</div>';
+    }
+
+    function criminalRow(it) {
+        const open = !!crimOpen[it.id];
+        const d = (it.docs || []).length;
+        const s = (it.steps || []).length;
+        const m = (it.deadlines || []).length;
+        const parts = [];
+        if (d) { parts.push(formationDigits(d) + (d >= 3 && d <= 10 ? ' أوراق' : ' ورقة')); }
+        if (s) { parts.push(formationDigits(s) + (s >= 3 && s <= 10 ? ' خطوات' : ' خطوة')); }
+        if (m) { parts.push(formationDigits(m) + (m >= 3 && m <= 10 ? ' مواعيد' : ' ميعاد')); }
+        return '<div class="law-group">'
+            + '<button type="button" class="law-group-head" data-act="crim-toggle" data-id="' + esc(it.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">'
+            + '<span class="law-group-name">' + esc(it.name) + '</span>'
+            + '<span class="law-group-count">' + esc(parts.join(' · ')) + '</span>'
+            + '<span class="law-group-arrow' + (open ? ' is-open' : '') + '">‹</span></button>'
+            + (open ? '<div class="law-group-body">' + criminalBody(it) + '</div>' : '')
+            + '</div>';
+    }
+
+    function criminalStanding() {
+        const st = CRIMINAL.standing || {};
+        if (!st.body) { return ''; }
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(st.title || '') + '</h2></div>';
+        html += '<div class="law-banner law-banner--ok"><div>' + esc(st.body || '') + '</div></div>';
+        if (st.next_title) {
+            html += '<div class="law-next"><div class="law-lawtag">' + esc('مش ساري') + '</div>'
+                + '<h3 class="law-next-h">' + esc(st.next_title) + '</h3>'
+                + '<p class="law-next-p">' + esc(st.next_body || '') + '</p>'
+                + (((st.next_items || []).length)
+                    ? '<ul class="law-form-list">' + st.next_items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
+                    : '')
+                + '</div>';
+        }
+        html += formationSources(st.sources);
+        return html + '</div>';
+    }
+
+    function criminalNext() {
+        const nx = CRIMINAL.next || {};
+        if (!(nx.items || []).length) { return ''; }
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(nx.title || '') + '</h2></div>';
+        html += '<div class="law-form-intro">' + esc(nx.intro || '') + '</div>';
+        html += '<ul class="law-form-list">'
+            + nx.items.map((x) => '<li>' + esc((x && x.t) || '')
+                + ((x && x.ref) ? '<span class="law-dl-ref">' + esc(x.ref) + '</span>' : '') + '</li>').join('')
+            + '</ul>';
+        html += formationSources(nx.sources);
+        return html + '</div>';
+    }
+
+    function criminalBlock() {
+        const items = CRIMINAL.items || [];
+        if (!items.length) { return ''; }
+        let html = criminalStanding();
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>الإجراءات الجنائية</h2>'
+            + '<span class="law-head-note">' + formationDigits(items.length) + ' إجراء</span></div>';
+        html += '<div class="law-form-intro">' + esc('اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل موعد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.') + '</div>';
+        html += items.map(criminalRow).join('');
+        html += '</div>';
+        html += criminalNext();
+        return html;
+    }
+
+    function viewCriminal() {
+        let html = '<div class="law-head"><h2>الإجراءات الجنائية</h2>'
+            + '<span class="law-head-note">' + formationDigits((CRIMINAL.items || []).length) + ' إجراء</span></div>';
+        html += criminalBlock();
+        return html;
     }
 
     function procList() {
@@ -8776,6 +8919,10 @@ function createApp(root, options) {
             formOpen[data.id] = !formOpen[data.id]; render();
         } else if (act === 'how-toggle') {
             howOpen = (howOpen === data.id) ? '' : data.id; render();
+        } else if (act === 'crim-toggle') {
+            crimOpen[data.id] = !crimOpen[data.id]; render();
+        } else if (act === 'crim-how') {
+            crimHow = (crimHow === data.id) ? '' : data.id; render();
         } else if (act === 'fee-group') {
             feeOpen[data.id] = !feeOpen[data.id]; render();
         } else if (act === 'fee-bulk-quick') {
