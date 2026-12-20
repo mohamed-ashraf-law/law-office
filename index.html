@@ -900,8 +900,6 @@ body.law-signed #law-hosted-bar{display:flex}
 .law-acc-block{margin-top:16px;padding-top:14px;border-top:1px solid #eae9ea}
 .law-acc-block:first-of-type{border-top:0;padding-top:0}
 .law-acc-title{font-size:15px;font-weight:700;margin-bottom:4px}
-html[dir="ltr"] #law-sec-card, html[dir="ltr"] #law-gate-rec { direction: ltr; text-align: left; }
-html[dir="ltr"] #law-sec-card .law-sec-lab, html[dir="ltr"] #law-gate-rec .law-gate-label { text-align: left; }
 </style>
 
 <div id="root"></div>
@@ -1680,7 +1678,7 @@ function createApp(root, options) {
         box.innerHTML = '<div class="law-quick-title">موكل جديد</div>'
             + '<label class="law-field"><span class="law-label">الاسم</span><input class="law-input" id="law-qc-name" type="text" placeholder="اسم الموكل زي ما هو في الأوراق" /></label>'
             + '<label class="law-field"><span class="law-label">رقم الموبايل</span><input class="law-input" id="law-qc-phone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx" /></label>'
-            + '<label class="law-field"><span class="law-label">إيميل (اختياري)</span><input class="law-input" id="law-qc-email" type="email" dir="ltr" placeholder="name@example.com" /></label>'
+            + '<label class="law-field"><span class="law-label">إيميل (اختياري)</span><input class="law-input" id="law-qc-email" type="email" dir="ltr" placeholder="مثال: name@mail.com" /></label>'
             + '<div class="law-act-grid"><button type="button" class="law-btn law-btn--primary law-btn--sm" id="law-qc-save">حفظ واختيار</button>'
             + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" id="law-qc-cancel">إلغاء</button></div>'
             + '<div class="law-hint" id="law-qc-msg"></div>';
@@ -10714,9 +10712,6 @@ textarea.law-input{height:auto; padding:8px 10px}
 .law-btn,.law-gate-btn,.law-drawer-item,.d2-bottom button,.d2-side button{min-height:44px}
 .law-chip{min-height:32px}
 input,select,textarea{font-size:16px}
-#law-lang-toggle{position:fixed;top:10px;inset-inline-end:10px;z-index:90;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #dcdadb;background:#fff;color:#251f21;font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(37,31,33,.12)}
-html[dir="ltr"] .law-app,html[dir="ltr"] #law-gate,html[dir="ltr"] .law-drawer-item{text-align:left}
-html[dir="ltr"] .law-gate-label input{text-align:left}
 @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
 
 </style>
@@ -11129,145 +11124,11 @@ html[dir="ltr"] .law-gate-label input{text-align:left}
 </script>
 
 <script>
-/* ===== LAW_CONFIG / i18n — extension point =====
-   Add UI strings to LAW_I18N.en (Arabic key -> English). Data entered by
-   users is never translated unless it exactly matches a UI string.
-   Language choice persists in localStorage 'law.lang' (default 'ar'). */
-window.LAW_CONFIG = { version: '2026.12.19-final', appName: 'law-office' };
-window.LAW_I18N = { en: {"مكتب الأستاذ محمد أشرف": "Mohamed Ashraf Law Office", "مكتب المحاماة": "Law Office", "برنامج إدارة المكتب": "Office Management", "ادخل برقم موبايلك أو إيميلك وكلمة السر": "Sign in with your mobile or email and password", "الموبايل أو الإيميل": "Mobile or email", "كلمة السر": "Password", "دخول": "Sign in", "خروج": "Sign out", "الأمان": "Security", "إظهار": "Show", "إخفاء": "Hide", "إظهار كلمة السر": "Show password", "إخفاء كلمة السر": "Hide password", "بنجهز المكتب…": "Preparing the office…", "الكود": "Code", "تأكيد الكود": "Confirm code", "كود احتياطي": "Recovery code", "التحقق بخطوتين شغال على الحساب ده. اكتب الكود اللي في برنامج المصادقة.": "Two-step verification is on for this account. Enter the code from your authenticator app.", "مش قادر تستخدم برنامج المصادقة؟": "Can't use your authenticator app?", "اقفل التحقق بخطوتين بالكود الاحتياطي": "Turn off two-step verification with recovery code", "مسح البيانات المحلية من الجهاز ده": "Erase local data from this device", "أنا فاهم — افتح النسخة المحلية": "I understand — open local copy", "الرئيسية": "Home", "لوحة التحكم": "Dashboard", "القضايا": "Cases", "الموكلين": "Clients", "الجلسات": "Sessions", "الأتعاب": "Fees", "الحساب": "Account", "الخزينة": "Cashbox", "الأقساط": "Installments", "المستندات": "Documents", "الصياغة": "Drafting", "المساعد": "Assistant", "المهام": "Tasks", "الفواتير": "Invoices", "التقارير": "Reports", "سجل العمليات": "Activity log", "التنبيهات": "Alerts", "رسوم بيانية": "Charts", "بحث": "Search", "الخطوات والإجراءات": "Procedures", "الشركات التجارية": "Companies", "الأتعاب الاسترشادية ٢٠٢٧": "Advisory fees 2027", "مصادر البحث والكتب": "Research sources & books", "المراجعة": "Review", "الأداء": "Performance", "الحسابات": "Accounts", "بيانات المكتب": "Office data", "نسخة احتياطية": "Backup", "المزيد": "More", "إضافة سريعة": "Quick add", "قضية جديدة": "New case", "موكل جديد": "New client", "حركة مالية": "Financial entry", "قضية": "Case", "موكل": "Client", "حركة": "Entry", "القضية": "Case", "الموكل": "Client", "الجلسة": "Session", "جلسة": "Session", "مهمة": "Task", "فاتورة": "Invoice", "صياغة": "Draft", "مستند": "Document", "ملاحظة": "Note", "ملاحظات": "Notes", "دفعة": "Payment", "مصروف": "Expense", "ميعاد": "Deadline", "توكيل": "Power of attorney", "استئناف": "Appeal", "معارضة": "Opposition", "نقض": "Cassation", "حفظ": "Save", "اعتماد": "Approve", "رفض": "Reject", "تنزيل": "Download", "استرجاع": "Restore", "مسح كل البيانات": "Erase all data", "إضافة قضية": "Add case", "إضافة موكل": "Add client", "إضافة جلسة": "Add session", "إضافة مهمة": "Add task", "بحث متقدم": "Advanced search", "تصدير": "Export", "طباعة": "Print", "نسخ": "Copy", "فتح": "Open", "عرض": "View", "الكل": "All", "التالي": "Next", "السابق": "Previous", "حساب موظف: يضيف بس، والتعديل والحذف للأدمن": "Employee account: add only; edit/delete are admin-only", "إلغاء": "Cancel", "حذف": "Delete", "تعديل": "Edit", "إضافة": "Add", "جديد": "New", "رجوع": "Back", "إغلاق": "Close", "تأكيد": "Confirm", "تأكيد الحذف": "Confirm delete", "نعم": "Yes", "لا": "No", "تم": "Done", "تمت": "Done", "حضرت": "Attended", "اتأجلت": "Adjourned", "اترفض": "Rejected", "مفتوحة": "Open", "مغلقة": "Closed", "محكومة": "Decided", "للحكم": "Awaiting judgment", "قيد التنفيذ": "In enforcement", "قيد النظر": "Pending", "مؤجلة": "Adjourned", "عالية": "High", "متوسطة": "Medium", "منخفضة": "Low", "النهاردة": "Today", "بكرة": "Tomorrow", "بعد بكرة": "Day after tomorrow", "بدون تاريخ": "No date", "بدون قضية": "No case", "بدون موكل": "No client", "بدون محكمة": "No court", "بدون رقم": "No number", "بدون عنوان": "No address", "بدون وقت": "No time", "التاريخ": "Date", "النوع": "Type", "الحالة": "Status", "المحكمة": "Court", "رقم القضية": "Case number", "الفرع": "Branch", "المبلغ": "Amount", "المدفوع": "Paid", "المتبقي": "Remaining", "المصاريف": "Expenses", "الصافي": "Net", "الخصم": "Opponent", "تاريخ الفتح": "Opened on", "الوصف": "Description", "طريقة الدفع": "Payment method", "كاش": "Cash", "تحويل بنكي": "Bank transfer", "محفظة موبايل": "Mobile wallet", "إنستاباي": "InstaPay", "شيك": "Cheque", "تحويل": "Transfer", "إيداع": "Deposit", "صرف": "Withdrawal", "مدني": "Civil", "تجاري": "Commercial", "عقاري": "Real estate", "جنح": "Misdemeanours", "جنائي": "Criminal", "أسرة": "Family", "عمالي": "Labour", "إداري": "Administrative", "تنفيذ": "Enforcement", "أخرى": "Other", "خاص": "Private", "عام": "General", "بيع": "Sale", "إدارة أموال": "Asset management", "مرتبطة": "Linked", "أصلية": "Original", "ملف": "File", "مرة واحدة": "Once", "كل يوم": "Daily", "كل أسبوع": "Weekly", "كل شهر": "Monthly", "متأخرات": "Overdue amounts", "غير معروف": "Unknown", "غير مؤكد": "Unverified", "المصادر": "Sources", "المصدر": "Source", "المدة": "Duration", "أساسي": "Core", "يناير": "January", "فبراير": "February", "مارس": "March", "أبريل": "April", "مايو": "May", "يونيو": "June", "يوليو": "July", "أغسطس": "August", "سبتمبر": "September", "أكتوبر": "October", "نوفمبر": "November", "ديسمبر": "December", "الأحد": "Sunday", "الاثنين": "Monday", "الثلاثاء": "Tuesday", "الأربعاء": "Wednesday", "الخميس": "Thursday", "الجمعة": "Friday", "السبت": "Saturday", "يوم/شهر/سنة": "Day/Month/Year", "بيتحفظ…": "Saving…", "خطأ": "Error", "خطأ غير معروف": "Unknown error", "بستنى...": "Please wait...", "اتنسخ": "Copied", "اكتب مبلغ صحيح": "Enter a valid amount", "القضية مش موجودة": "Case not found", "الجلسة مش موجودة": "Session not found", "مش لاقي الموكل": "Client not found", "الحساب ده متوقف. كلم مدير المكتب.": "This account is suspended. Contact the office manager.", "اسم الموكل": "Client name", "الرقم القومي": "National ID", "عنوان الموكل": "Client address", "نطاق التوكيل": "Scope of authority", "رقم التوكيل المسجل": "Registered POA number", "نوع التوكيل المسجل": "Registered POA type", "تاريخ التوكيل المسجل": "Registered POA date", "مكتب التوثيق": "Notary office", "تاريخ التحرير": "Issue date", "إنذار على يد محضر": "Formal notice via bailiff", "عقد أتعاب محاماة": "Legal fees agreement", "اسم المُنذِر": "Sender name", "عنوان المُنذِر": "Sender address", "اسم المُنذَر إليه": "Recipient name", "عنوان المُنذَر إليه": "Recipient address", "الموضوع": "Subject", "الوقائع": "Facts", "المطلوب في الإنذار": "Demand", "المهلة": "Deadline", "تاريخ الإنذار": "Notice date", "في تعديل أحدث من جهاز تاني": "A newer edit exists from another device", "احفظ نسختي فوقها": "Save my version over it", "اكتب القرار أو اللي حصل في الجلسة": "Write the decision or what happened in the session", "+ إضافة موكل جديد": "+ Add new client", "اكتب اسم الموكل الأول": "Enter the client name first", "الموكل اتضاف واتختار في الاستمارة": "Client added and selected in the form", "رسوم قضائية": "Court fees", "انتقالات": "Transport", "تصوير": "Copying", "دفعة أتعاب": "Fee payment", "أتعاب استشارة": "Consultation fee", "مصاريف قضايا محصلة": "Collected case expenses", "إيراد آخر": "Other income", "مصاريف قضية": "Case expenses", "رسوم ودمغات": "Fees & stamps", "مواصلات": "Transport", "مصاريف مكتب": "Office expenses", "أتعاب محامي متعاون": "Associate lawyer fees", "مصروف آخر": "Other expense", "دفعة مسجلة": "Payment recorded", "مصروف مسجل": "Expense recorded", "عكس": "Reverse", "فواتير": "Invoices", "جلسات المكتب": "Office sessions", "كل الجلسات": "All sessions", "أضف للتقويم": "Add to calendar", "بلّغ الموكل": "Notify client", "هتتشال الجلسة من المواعيد.": "The session will be removed from the calendar.", "مفيش جلسات مسجلة للتصدير": "No sessions recorded to export", "بحث قانوني": "Legal research", "تم التواصل": "Contacted", "مكالمة": "Call", "اتحول لموكل": "Became a client", "المكتب": "The office", "تحية طيبة،": "Dear Sir/Madam,", "البيانات على جهازك": "Data on your device", "على جهازك": "On your device", "تتحفظ على جهازك": "Saved on your device", "اقرأ مستند مصوّر": "Read a scanned document", "تعديل مسودة": "Edit draft", "مسودة جديدة": "New draft", "دوّر بالاسم أو التليفون": "Search by name or phone", "دوّر برقم القضية أو اسم الموكل أو المحكمة": "Search by case number, client, or court", "اكتب اسم، رقم قضية، محكمة، أو أي كلمة": "Type a name, case number, court, or any word", "دوّر على نوع القضية أو الخطوة": "Search case type or step", "دوّر في الأرشيف برقم القضية أو اسم الموكل أو المحكمة": "Search archive by case number, client, or court", "اسم الموكل زي ما هو في الأوراق": "Client name as in the documents", "رقم إيصال أو حوالة": "Receipt or transfer number", "كلمة السر الجديدة": "New password", "كلمة السر الحالية": "Current password", "كلمة سر جديدة": "New password", "تأكيد كلمة السر": "Confirm password", "الصق نص النسخة هنا": "Paste the backup text here", "مثال: فرع دمياط": "e.g. Damietta branch", "محامي": "Lawyer", "محامي متدرب": "Trainee lawyer", "مدير حسابات": "Account manager", "محاسب": "Accountant", "سكرتير": "Secretary", "باحث قانوني": "Legal researcher", "القائمة": "Menu", "التحصيل والمتأخرات": "Collections & overdue", "القضايا حسب الحالة": "Cases by status", "مفيش اتصال بالسيرفر دلوقتي، فبيانات المكتب ما اتفتحتش.": "No connection to the server right now, so office data was not opened.", "اتمسحت البيانات المحلية من الجهاز ده.": "Local data erased from this device."}, "التحقق بخطوتين مطلوب على حسابك": "Two-step verification is required on your account", "افتح برنامج المصادقة على موبايلك، امسح الكود ده، وبعدها اكتب الـ6 أرقام اللي هيظهرلك.": "Open the authenticator app on your phone, scan this code, then type the 6 digits it shows.", "كود التحقق": "Verification code", "شغّل التحقق": "Turn on verification", "خروج": "Sign out", "بجهز إعداد التحقق...": "Preparing verification setup...", "مش قادر أبدأ إعداد التحقق دلوقتي. جرّب تحديث الصفحة.": "Cannot start verification setup now. Try reloading the page.", "اكتب الـ6 أرقام": "Type the 6 digits", "بتأكد الكود...": "Checking the code...", "الكود مش صح": "The code is not correct", phrases: {"اتحفظ على السيرفر ": "Saved to server ", "اتحفظ ": "Saved ", "مقدرتش أحفظ: ": "Could not save: ", "المحكمة: ": "Court: ", "الغرض: ": "Purpose: ", "قضية ": "Case ", "جلسة — ": "Session — ", "جلسات ": "Sessions ", "حساب موظف: ": "Employee account: ", "الصلاحيات اتحفظت — ": "Permissions saved — ", "إيصال رقم ": "Receipt no. ", " · الموكل: ": " · Client: ", "من: مكتب الأستاذ ": "From: ", "تقرير شهر ": "Monthly report ", " يوم": " day", " أيام": " days", " دفعة": " payment", " ج.م": " EGP", " ألف": " thousand", " مليون": " million", "المصدر: ": "Source: ", "المتعلّم: ": "Selected: ", " قسم. اللي مش متعلّم عليه = ممنوع.": " sections. Unselected = not allowed.", " قضية · ": " cases · ", "محامٍ — ": "Lawyer — ", "عكس ": "Reverse "} };
-/* account settings + password recovery strings (added 2026-12-19) */
-Object.assign(window.LAW_I18N.en, {
-  'حسابي': 'My account',
-  'بياناتي': 'My details',
-  'من هنا تغيّر الاسم اللي بيظهر في المكتب، والإيميل اللي بتدخل بيه، وكلمة السر.': 'Change the name shown in the office, the email you sign in with, and your password.',
-  'الاسم': 'Name',
-  'الاسم الظاهر في المكتب': 'Name shown in the office',
-  'احفظ الاسم': 'Save name',
-  'الإيميل': 'Email',
-  'الإيميل الحالي:': 'Current email:',
-  'الإيميل الجديد': 'New email',
-  'احفظ الإيميل': 'Save email',
-  'غيّر كلمة السر': 'Change password',
-  'كلمة السر الجديدة ١٢ حرف على الأقل، ومش مسموح تكرر واحدة استعملتها قبل كده.': 'The new password must be at least 12 characters, and you cannot reuse a password you used before.',
-  'التحقق بخطوتين': 'Two-step verification',
-  'تقدر تشغّل أو تقفل التحقق بخطوتين من شاشة «الأمان».': 'You can turn two-step verification on or off from the Security screen.',
-  'افتح شاشة الأمان': 'Open the security screen',
-  'حسابك بيدخل برقم الموبايل، والإيميل مش مستعمل في الدخول.': 'Your account signs in by mobile number; the email is not used to sign in.',
-  'الاسم اتغير.': 'Name changed.',
-  'الاسم لازم يكون حرفين على الأقل.': 'The name must be at least two characters.',
-  'مش مسموح تعدل الاسم من هنا. كلم مدير المكتب.': 'You cannot change the name from here. Contact the office manager.',
-  'مش قادر أحفظ الاسم دلوقتي. جرّب تاني.': 'Could not save the name now. Try again.',
-  'اكتب كلمة السر الحالية الأول.': 'Enter your current password first.',
-  'كلمة السر الحالية غلط.': 'The current password is wrong.',
-  'كلمة السر الجديدة لازم ١٢ حرف على الأقل.': 'The new password must be at least 12 characters.',
-  'الكلمتين مش زي بعض.': 'The two passwords do not match.',
-  'كلمة السر الجديدة لازم تكون مختلفة عن الحالية.': 'The new password must be different from the current one.',
-  'كلمة السر دي استعملتها قبل كده. اختار واحدة جديدة.': 'You used this password before. Choose a new one.',
-  'كلمة السر اتغيرت.': 'Password changed.',
-  'ما قدرناش نحفظ كلمة السر. جرّب تاني.': 'Could not save the password. Try again.',
-  'اكتب إيميل صح.': 'Enter a valid email.',
-  'الإيميل ده هو الحالي.': 'That is already the current email.',
-  'اتبعتلك رسالة تأكيد على الإيميل الجديد. الإيميل ما بيتغيرش غير لما تأكد الرسالة.': 'A confirmation was sent to the new email. The email changes only after you confirm it.',
-  'مش قادر أغيّر الإيميل دلوقتي. جرّب تاني.': 'Could not change the email now. Try again.',
-  'نسيت كلمة السر؟': 'Forgot your password?',
-  'اكتب رقم موبايلك اللي مسجل عند المكتب، وهنبعتلك كود.': 'Enter the mobile number registered with the office and we will send you a code.',
-  'رقم الموبايل': 'Mobile number',
-  'ابعت الكود': 'Send the code',
-  'استعادة بالإيميل بدل الموبايل': 'Recover with email instead of the mobile',
-  'اكتب الإيميل اللي مسجل عند المكتب، وهنبعتلك لينك لتغيير كلمة السر.': 'Enter the email registered with the office and we will send you a link to change your password.',
-  'ابعت لينك': 'Send a link',
-  'رجوع للموبايل': 'Back to the mobile',
-  'اكتب رقم موبايل صح.': 'Enter a valid mobile number.',
-  'بنبعت…': 'Sending…',
-  'طلبت كتير في وقت قصير. استنى شوية وجرّب تاني.': 'Too many requests in a short time. Wait a bit and try again.',
-  'مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.': 'Could not send the code now. Try again in a little while.',
-  'لو الرقم مسجل عندنا، هيوصلك كود. الكود بيشتغل مرة واحدة وبيقف بعد ١٠ دقايق.': 'If the number is registered, you will get a code. The code works once and stops after 10 minutes.',
-  'اكتب الكود اللي وصلك.': 'Enter the code you received.',
-  'بنتأكد…': 'Checking…',
-  'كلمة السر اتغيرت. ادخل بيها دلوقتي.': 'Password changed. Sign in with it now.',
-  'محاولات كتير. استنى شوية قبل ما تجرب تاني.': 'Too many attempts. Wait a bit before trying again.',
-  'الكود غلط أو انتهت صلاحيته.': 'The code is wrong or has expired.',
-  'مش قادر أوصل للسيرفر دلوقتي. جرّب تاني.': 'Cannot reach the server now. Try again.',
-  'لو الإيميل ده مسجل، هيوصلك لينك لتغيير كلمة السر. لو مجاش، كلم مدير المكتب.': 'If that email is registered, a link to change the password is on its way. If it does not arrive, contact the office manager.',
-  'الخدمة دي لسه مش متاحة. كلم مدير المكتب وهو يعملك كلمة سر مؤقتة.': 'This service is not available yet. Contact the office manager for a temporary password.',
-  'كلمة سر جديدة': 'New password',
-  'اكتب كلمة السر الجديدة مرتين.': 'Enter the new password twice.',
-  'اكتب الإيميل اللي مسجل عند المكتب، وهنبعتلك لينك تغيّر منه كلمة السر.': 'Enter the email registered with the office and we will send you a link to change your password.',
-  'ابعت اللينك': 'Send the link',
-  'لو الإيميل ده مسجل عندنا، اللينك في السكة.': 'If that email is registered, the link is on its way.',
-  'افتح الرسالة على نفس الجهاز، واضغط اللينك، وهتلاقي شاشة كلمة سر جديدة.': 'Open the message on this device and tap the link; you will get a screen for a new password.',
-  'الإيميل في السكة. لو مجاش في خلال دقيقة، بص في مجلد السبام.': 'The email is on its way. If it has not arrived within a minute, check your spam folder.',
-  'ابعت تاني': 'Send again',
-  'رجوع': 'Back',
-  'استنى شوية قبل ما تطلب لينك تاني.': 'Wait a little before asking for another link.',
-  'خدمة الإيميل مشغولة دلوقتي. استنى دقيقة وجرّب تاني.': 'The email service is busy right now. Wait a minute and try again.',
-  'طلبت لينك كتير في وقت قصير. استنى ساعة، أو كلم مدير المكتب.': 'You asked for too many links in a short time. Wait an hour, or contact the office manager.',
-  'اللينك انتهت صلاحيته. اطلب لينك جديد من «نسيت كلمة السر».': 'The link has expired. Ask for a new one from "Forgot your password?".',
-  'كلمة السر اتغيرت. اقفل الصفحة دي وادخل بكلمة السر الجديدة.': 'Password changed. Close this page and sign in with the new password.'
-});
-
-/* phrases used inside generated text (numbers change, so they are matched as pieces) */
-Object.assign(window.LAW_I18N.phrases, {
-  'ابعت تاني بعد ': 'Send again in ',
-  ' ثانية': ' seconds'
-});
-
-(function () {
-  var lang = 'ar';
-  try { lang = localStorage.getItem('law.lang') || 'ar'; } catch (e) {}
-  var btn = document.createElement('button');
-  btn.id = 'law-lang-toggle'; btn.type = 'button';
-  btn.textContent = lang === 'en' ? 'العربية' : 'English';
-  btn.setAttribute('aria-label', lang === 'en' ? 'التبديل للعربية' : 'Switch to English');
-  btn.addEventListener('click', function () {
-    try { localStorage.setItem('law.lang', lang === 'en' ? 'ar' : 'en'); } catch (e) {}
-    window.location.reload();
-  });
-  document.body.appendChild(btn);
-  if (lang !== 'en') return;
-  document.documentElement.lang = 'en';
-  document.documentElement.dir = 'ltr';
-  document.title = 'Law Office';
-  var dict = window.LAW_I18N.en, phrases = window.LAW_I18N.phrases;
-  var phraseKeys = Object.keys(phrases).sort(function (a, b) { return b.length - a.length; });
-  function tr(t) {
-    if (!t || !/[\u0600-\u06FF]/.test(t)) return t;
-    var core = t.trim();
-    if (dict[core]) return t.replace(core, dict[core]);
-    var out = t;
-    phraseKeys.forEach(function (k) { if (out.indexOf(k) >= 0) out = out.split(k).join(phrases[k]); });
-    return out;
-  }
-  var busy = false;
-  function apply(root) {
-    if (busy) return; busy = true;
-    try {
-      var walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, {
-        acceptNode: function (n) {
-          var p = n.parentNode;
-          if (!p || p.id === 'law-lang-toggle') return NodeFilter.FILTER_REJECT;
-          var tag = p.nodeName;
-          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
-          return /[\u0600-\u06FF]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-        }
-      });
-      var nodes = [], n;
-      while ((n = walker.nextNode())) nodes.push(n);
-      nodes.forEach(function (node) { var v = tr(node.nodeValue); if (v !== node.nodeValue) node.nodeValue = v; });
-      (root || document).querySelectorAll('[placeholder],[title],[aria-label]').forEach(function (el) {
-        ['placeholder', 'title', 'aria-label'].forEach(function (a) {
-          var v = el.getAttribute(a); if (v) { var nv = tr(v); if (nv !== v) el.setAttribute(a, nv); }
-        });
-      });
-    } finally { busy = false; }
-  }
-  apply(document.body);
-  var timer = null;
-  new MutationObserver(function () {
-    if (busy) return;
-    clearTimeout(timer); timer = setTimeout(function () { apply(document.body); }, 60);
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
-})();
+/* Arabic-only build (2026-12-20). The Arabic/English switch was removed:
+   there is no English dictionary, no toggle and no translation pass any more.
+   The interface is Arabic and RTL on every device. */
+window.LAW_CONFIG = { version: '2026.12.20-ar', appName: 'law-office' };
+try { localStorage.removeItem('law.lang'); } catch (e) {}
 </script>
 </body>
 </html>
