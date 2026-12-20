@@ -641,6 +641,16 @@ select.law-input { appearance: none; background-image: none; padding-inline-end:
 .law-drawer-list{display:flex;flex-direction:column;gap:2px;flex:1 1 auto}
 .law-drawer-item{display:flex;align-items:center;min-height:46px;border:0;background:transparent;font:inherit;font-size:15px;text-align:right;padding:0 12px;border-radius:11px;color:var(--law-ink);cursor:pointer;width:100%}
 .law-drawer-item.is-on{background:var(--law-sand);font-weight:600}
+.law-nav-group{margin:2px 0}
+.law-nav-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:700;color:var(--law-ink2);text-align:right;padding:0 12px;border-radius:11px;cursor:pointer}
+.law-nav-group-head:active{background:#faf8f7}
+.law-nav-group-meta{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+.law-nav-group-n{font-size:11px;color:var(--law-ink3);background:var(--law-sand);border-radius:9px;padding:1px 7px;min-width:18px;text-align:center}
+.law-nav-group-caret{font-size:10px;color:var(--law-ink3);transition:transform .15s ease;display:inline-block}
+.law-nav-group.is-open .law-nav-group-caret{transform:rotate(180deg)}
+.law-nav-group-items{display:none}
+.law-nav-group.is-open .law-nav-group-items{display:block}
+.law-nav-group-items .law-drawer-item{padding-inline-start:24px;font-size:14.5px;min-height:42px}
 .law-drawer-foot{font-size:12px;color:var(--law-ink3);padding-top:10px;border-top:1px solid var(--law-rule);margin-top:8px}
 .law-perms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
 @media(min-width:620px){.law-perms{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -2053,6 +2063,18 @@ function createApp(root, options) {
         ['backup', 'نسخة احتياطية', 'backup'],
     ];
 
+    /* The drawer reads these groups: one name for things that do the same job.
+       Anything not listed here still shows, in «أخرى», so nothing is ever lost. */
+    const NAV_GROUPS = [
+        { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
+        { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
+        { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
+        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal'] },
+        { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
+        { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
+    ];
+    let navOpen = {};
+
     const PERMS = [
         ['dashboard', 'لوحة التحكم'],
         ['cases', 'القضايا'],
@@ -2125,15 +2147,42 @@ function createApp(root, options) {
             + '<button type="button" class="law-nav-link" data-act="tab" data-view="' + (view === 'home' ? 'dash' : 'home') + '">' + (view === 'home' ? 'لوحة التحكم' : 'الرئيسية') + '</button></div>';
     }
 
+    function drawerItem(t) {
+        return '<button type="button" class="law-drawer-item' + (view === t[0] ? ' is-on' : '') + '" data-act="tab" data-view="' + t[0] + '">' + esc(t[1]) + '</button>';
+    }
+
+    function drawerGroup(key, title, tabs) {
+        const keys = tabs.map((t) => t[0]);
+        const open = (key in navOpen) ? !!navOpen[key] : (keys.indexOf(view) >= 0);
+        return '<div class="law-nav-group' + (open ? ' is-open' : '') + '">'
+            + '<button type="button" class="law-nav-group-head" data-act="nav-group" data-id="' + esc(key) + '">'
+            + '<span class="law-nav-group-title">' + esc(title) + '</span>'
+            + '<span class="law-nav-group-meta"><span class="law-nav-group-n">' + tabs.length + '</span>'
+            + '<span class="law-nav-group-caret">▾</span></span></button>'
+            + '<div class="law-nav-group-items">' + tabs.map(drawerItem).join('') + '</div></div>';
+    }
+
     function drawer() {
         const who = auth ? (auth.memberName || '') : '';
+        const vis = visibleTabs();
+        const byKey = {};
+        vis.forEach((t) => { byKey[t[0]] = t; });
+        const top = ['home', 'dash'].filter((k) => byKey[k]).map((k) => byKey[k]);
+        const claimed = {};
+        NAV_GROUPS.forEach((g) => g.items.forEach((k) => { claimed[k] = 1; }));
+        const rest = vis.filter((t) => top.indexOf(t) < 0 && !claimed[t[0]]);
+        let list = top.map(drawerItem).join('');
+        NAV_GROUPS.forEach((g) => {
+            const tabs = g.items.filter((k) => byKey[k]).map((k) => byKey[k]);
+            if (!tabs.length) { return; }
+            list += drawerGroup(g.key, g.title, tabs);
+        });
+        if (rest.length) { list += drawerGroup('other', 'أخرى', rest); }
         return '<div class="law-drawer' + (menuOpen ? ' law-drawer--open' : '') + '">'
             + '<div class="law-drawer-scrim" data-act="menu"></div>'
             + '<div class="law-drawer-panel">'
             + '<div class="law-drawer-head">' + esc(auth && auth.officeName ? auth.officeName : 'مكتب المحاماة') + '</div>'
-            + '<nav class="law-drawer-list">' + visibleTabs().map((t) =>
-                '<button type="button" class="law-drawer-item' + (view === t[0] ? ' is-on' : '') + '" data-act="tab" data-view="' + t[0] + '">' + esc(t[1]) + '</button>'
-            ).join('') + '</nav>'
+            + '<nav class="law-drawer-list">' + list + '</nav>'
             + (who ? '<div class="law-drawer-foot">' + esc(who) + (isAdminUser() ? '' : ' · حساب موظف: يضيف بس، والتعديل والحذف للأدمن') + '</div>' : '')
             + '</div></div>';
     }
@@ -8812,6 +8861,8 @@ function createApp(root, options) {
         };
         if (act === 'menu') {
             menuOpen = !menuOpen; render();
+        } else if (act === 'nav-group') {
+            navOpen[data.id] = !navOpen[data.id]; render();
         } else if (act === 'tab') {
             if (data.view !== 'companies') { procFamily = ''; }
             view = data.view; form = null; pendingDelete = null; wipeAsk = false; importAsk = false; menuOpen = false; render();
