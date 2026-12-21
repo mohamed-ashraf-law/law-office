@@ -6457,9 +6457,7 @@ function createApp(root, options) {
     }
 
     function cashBalance(acc) {
-        const want = acc || 'main';
-        const rows = (Array.isArray(db.cash) ? db.cash : []).filter((r) => r && ((r.account === 'petty') ? 'petty' : 'main') === want);
-        return rows.reduce((a, r) => a + (r.kind === 'out' ? -1 : 1) * (Number(r.amount) || 0), 0);
+        return lgBalance(acc || 'main');
     }
 
     function viewCash() {
@@ -6471,12 +6469,12 @@ function createApp(root, options) {
             + btn('حركة جديدة', 'new', { kind: 'cash' }, 'law-btn--primary law-btn--sm') + '</div>';
         if (form && form.kind === 'cash') { html += cashForm(); }
         html += '<div class="law-kpis">'
-            + kpi('رصيد الخزينة', money(bal), 'إيداعات ناقص مصروفات', bal < 0 ? 'bad' : '')
-            + kpi('إجمالي الإيداعات', money(rows.filter((r) => r.kind !== 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), rows.length + ' حركة')
-            + kpi('إجمالي المصروفات', money(rows.filter((r) => r.kind === 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), 'من الخزينة')
+            + kpi('رصيد خزينة المكتب', money(bal), 'دفعات ومصاريف وحركات الخزينة', bal < 0 ? 'bad' : '')
+            + kpi('إيداعات الخزينة (يدوية)', money(rows.filter((r) => r.kind !== 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), rows.length + ' حركة')
+            + kpi('مصروفات الخزينة (يدوية)', money(rows.filter((r) => r.kind === 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), 'من الخزينة')
             + kpi('عهدة المصروفات النثرية', money(pettyBal), 'من تبويب الحساب', pettyBal < 0 ? 'bad' : '')
             + '</div>';
-        html += '<div class="law-section"><div class="law-meta">الخزينة دي رصيد نقدي واحد للمكتب: كل إيداع وكل صرف بيتسجل هنا بتاريخه وبيانه، والرصيد بيتحسب من الحركات. عهدة المصروفات النثرية بتتموّل من هنا بتحويل، وتفاصيلها في تبويب «الحساب».</div></div>';
+        html += '<div class="law-section"><div class="law-meta">رصيد الخزينة هنا هو نفس رصيد تبويب «الحساب» بالظبط — الاتنين بيتحسبوا من نفس الحركات: الدفعات والمصاريف وحركات الخزينة والتحويلات. القايمة تحت للحركات اليدوية بس (إيداع أو صرف)، والدفعات والمصاريف بتظهر كاملة في تبويب «الحساب».</div></div>';
         html += rows.length ? rows.map((r) => {
             const out = r.kind === 'out';
             return '<div class="law-row"><div class="law-row-main">'
