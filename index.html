@@ -954,6 +954,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/admin.js"></script>
 <script src="./data/rental.js"></script>
 <script src="./data/taxes.js"></script>
+<script src="./data/nonmuslim.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
@@ -976,6 +977,8 @@ const ADMIN = window.ADMIN_DATA || {};
 const RENTAL = window.RENTAL_DATA || {};
 
 const TAXES = window.TAXES_DATA || {};
+
+const NONMUSLIM = window.NONMUSLIM_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2070,6 +2073,7 @@ function createApp(root, options) {
         ['admin', 'الإداري', 'procedures'],
         ['rental', 'الإيجارات', 'procedures'],
         ['taxes', 'الضرائب', 'procedures'],
+        ['nonmuslim', 'غير المسلمين', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
         ['review', 'المراجعة', 'team'],
@@ -2085,7 +2089,7 @@ function createApp(root, options) {
         { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
         { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
         { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
-        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes'] },
+        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim'] },
         { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
         { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
     ];
@@ -2595,6 +2599,7 @@ function createApp(root, options) {
         if (view === 'admin') return viewAdmin();
         if (view === 'rental') return viewRental();
         if (view === 'taxes') return viewTaxes();
+        if (view === 'nonmuslim') return viewNonmuslim();
         if (view === 'home') return viewHome();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -2823,7 +2828,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2851,7 +2856,8 @@ function createApp(root, options) {
         labor: 'M4 8h16v3H4zM6 11v9h12v-9M10 11v9M14 11v9M9 5h6v3H9z',
         admin: 'M3 20h18M5 20V9l7-4 7 4v11M9 20v-6h6v6',
         rental: 'M15 4a5 5 0 100 10 5 5 0 000-10zM11 12l-7 7v2h3v-2h2v-2',
-        taxes: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'
+        taxes: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+        nonmuslim: 'M12 3v18M7 8h10M8 21h8M9 8l-2 5h4zM15 8l-2 5h4z'
     };
 
     function tileIcon(id) {
@@ -3674,8 +3680,8 @@ function createApp(root, options) {
     }
 
     /* ---- legal branch guides: المدني دلوقتي، وباقي الفروع بنفس الشكل ---- */
-    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, personal: PERSONAL, labor: LABOR, admin: ADMIN, rental: RENTAL, taxes: TAXES };
-    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', personal: 'الأحوال الشخصية', labor: 'العمالي', admin: 'الإداري', rental: 'الإيجارات', taxes: 'الضرائب' };
+    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, personal: PERSONAL, labor: LABOR, admin: ADMIN, rental: RENTAL, taxes: TAXES, nonmuslim: NONMUSLIM };
+    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', personal: 'الأحوال الشخصية', labor: 'العمالي', admin: 'الإداري', rental: 'الإيجارات', taxes: 'الضرائب', nonmuslim: 'غير المسلمين' };
     const BRANCH_INTRO = {
         civil: 'اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل ميعاد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.',
         commercial: 'نفس الشكل: اضغط السهم يفتح أوراق الإجراء وخطواته ومواعيده بمادتها، والتنويه تحت الاسم بيصحح الشائع الغلط. الشيك والكمبيالة والإفلاس والسجل التجاري والوكالة التجارية كلهم هنا.'
@@ -3686,9 +3692,10 @@ function createApp(root, options) {
 ,
         admin: 'دعاوى مجلس الدولة بنفس الشكل: الإلغاء والتعويض والقرارات التأديبية والطعن وتنفيذ أحكام الإلغاء، وكل ميعاد جنبه مادته من قانون مجلس الدولة ٤٧ لسنة ١٩٧٢.',
         rental: 'الإيجار القديم والجديد جنب بعض في كل إجراء: الامتداد والإخلاء والتنازل وزيادة الأجرة وتنفيذ الطرد، وكل ميعاد جنبه مادته من ٤٩/١٩٧٧ و١٣٦/١٩٨١ و٤/١٩٩٦ والقانون المدني.',
-        taxes: 'الإجراءات الضريبية كلها من ٢٠٦/٢٠٢٠: التسجيل والإقرارات والفحص والربط والطعن والتحصيل والغرامات، مع وعاء كل ضريبة من قانونها — وكل ميعاد جنبه مادته.'
+        taxes: 'الإجراءات الضريبية كلها من ٢٠٦/٢٠٢٠: التسجيل والإقرارات والفحص والربط والطعن والتحصيل والغرامات، مع وعاء كل ضريبة من قانونها — وكل ميعاد جنبه مادته.',
+        nonmuslim: 'أحكام غير المسلمين على أساس الطائفة: م ٣ من مواد إصدار ١/٢٠٠٠ وقانون محاكم الأسرة ١٠/٢٠٠٤ ولائحة الأقباط الأرثوذكس ١٩٣٨ المعدلة ٢٠٠٨ — والطائفة اللي بيطبق عليها كل حكم مذكورة صريح.'
     };
-    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, personal: { open: {}, how: '' }, labor: { open: {}, how: '' }, admin: { open: {}, how: '' }, rental: { open: {}, how: '' }, taxes: { open: {}, how: '' } };
+    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, personal: { open: {}, how: '' }, labor: { open: {}, how: '' }, admin: { open: {}, how: '' }, rental: { open: {}, how: '' }, taxes: { open: {}, how: '' }, nonmuslim: { open: {}, how: '' } };
 
     function branchHowHtml(branch, key, howKey) {
         const st = BRANCH_STATE[branch];
@@ -3826,6 +3833,10 @@ function createApp(root, options) {
 
     function viewTaxes() {
         return branchView('taxes');
+    }
+
+    function viewNonmuslim() {
+        return branchView('nonmuslim');
     }
 
     function procList() {
@@ -4070,6 +4081,9 @@ function createApp(root, options) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>الضرائب بالتفصيل</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="taxes">افتح القسم</button></div>'
                 + '<div class="law-form-intro">' + esc('التسجيل والإقرارات ومواعيدها والفحص والربط والطعن والتحصيل والغرامات والتصالح، وكل ميعاد جنبه مادته من قانون الإجراءات الضريبية الموحد ٢٠٦/٢٠٢٠ وقوانين كل ضريبة.') + '</div></div>';
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>غير المسلمين بالتفصيل</h2>'
+                + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="nonmuslim">افتح القسم</button></div>'
+                + '<div class="law-form-intro">' + esc('الاختصاص والقانون الواجب التطبيق، وإثبات الزواج الكنسي، والطلاق والتفريق والبطلان، والنفقة والحضانة، والميراث والوصية — وكل حكم جنبه الطائفة اللي بيطبق عليها.') + '</div></div>';
         }
         html += filingDisclaimer();
         html += '<input class="law-input" id="law-proc-search" type="search" placeholder="دوّر على نوع القضية أو الخطوة" value="' + esc(procQuery) + '" data-proc-search="1" />';
