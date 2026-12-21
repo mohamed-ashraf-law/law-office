@@ -952,6 +952,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/personal.js"></script>
 <script src="./data/labor.js"></script>
 <script src="./data/admin.js"></script>
+<script src="./data/rental.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
@@ -970,6 +971,8 @@ const PERSONAL = window.PERSONAL_DATA || {};
 const LABOR = window.LABOR_DATA || {};
 
 const ADMIN = window.ADMIN_DATA || {};
+
+const RENTAL = window.RENTAL_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2062,6 +2065,7 @@ function createApp(root, options) {
         ['personal', 'الأحوال الشخصية', 'procedures'],
         ['labor', 'العمالي', 'procedures'],
         ['admin', 'الإداري', 'procedures'],
+        ['rental', 'الإيجارات', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
         ['review', 'المراجعة', 'team'],
@@ -2077,7 +2081,7 @@ function createApp(root, options) {
         { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
         { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
         { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
-        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin'] },
+        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental'] },
         { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
         { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
     ];
@@ -2585,6 +2589,7 @@ function createApp(root, options) {
         if (view === 'personal') return viewPersonal();
         if (view === 'labor') return viewLabor();
         if (view === 'admin') return viewAdmin();
+        if (view === 'rental') return viewRental();
         if (view === 'home') return viewHome();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -2813,7 +2818,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2839,7 +2844,8 @@ function createApp(root, options) {
         commercial: 'M3 7h18v4H3zM5 11v9h14v-9M9 20v-5h6v5M7 4h10l1 3H6z',
         personal: 'M12 20s-6-4-6-9a3.5 3.5 0 016-2 3.5 3.5 0 016 2c0 5-6 9-6 9z',
         labor: 'M4 8h16v3H4zM6 11v9h12v-9M10 11v9M14 11v9M9 5h6v3H9z',
-        admin: 'M3 20h18M5 20V9l7-4 7 4v11M9 20v-6h6v6'
+        admin: 'M3 20h18M5 20V9l7-4 7 4v11M9 20v-6h6v6',
+        rental: 'M15 4a5 5 0 100 10 5 5 0 000-10zM11 12l-7 7v2h3v-2h2v-2'
     };
 
     function tileIcon(id) {
@@ -3662,8 +3668,8 @@ function createApp(root, options) {
     }
 
     /* ---- legal branch guides: المدني دلوقتي، وباقي الفروع بنفس الشكل ---- */
-    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, personal: PERSONAL, labor: LABOR, admin: ADMIN };
-    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', personal: 'الأحوال الشخصية', labor: 'العمالي', admin: 'الإداري' };
+    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, personal: PERSONAL, labor: LABOR, admin: ADMIN, rental: RENTAL };
+    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', personal: 'الأحوال الشخصية', labor: 'العمالي', admin: 'الإداري', rental: 'الإيجارات' };
     const BRANCH_INTRO = {
         civil: 'اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل ميعاد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.',
         commercial: 'نفس الشكل: اضغط السهم يفتح أوراق الإجراء وخطواته ومواعيده بمادتها، والتنويه تحت الاسم بيصحح الشائع الغلط. الشيك والكمبيالة والإفلاس والسجل التجاري والوكالة التجارية كلهم هنا.'
@@ -3672,9 +3678,10 @@ function createApp(root, options) {
 ,
         labor: 'دعاوى العمال بنفس الشكل: الفصل التعسفي والمستحقات والأجور والإجازات والمنازعات الجماعية والتأمينات، وكل ميعاد جنبه مادته من قانون العمل ١٢ لسنة ٢٠٠٣.'
 ,
-        admin: 'دعاوى مجلس الدولة بنفس الشكل: الإلغاء والتعويض والقرارات التأديبية والطعن وتنفيذ أحكام الإلغاء، وكل ميعاد جنبه مادته من قانون مجلس الدولة ٤٧ لسنة ١٩٧٢.'
+        admin: 'دعاوى مجلس الدولة بنفس الشكل: الإلغاء والتعويض والقرارات التأديبية والطعن وتنفيذ أحكام الإلغاء، وكل ميعاد جنبه مادته من قانون مجلس الدولة ٤٧ لسنة ١٩٧٢.',
+        rental: 'الإيجار القديم والجديد جنب بعض في كل إجراء: الامتداد والإخلاء والتنازل وزيادة الأجرة وتنفيذ الطرد، وكل ميعاد جنبه مادته من ٤٩/١٩٧٧ و١٣٦/١٩٨١ و٤/١٩٩٦ والقانون المدني.'
     };
-    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, personal: { open: {}, how: '' }, labor: { open: {}, how: '' }, admin: { open: {}, how: '' } };
+    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, personal: { open: {}, how: '' }, labor: { open: {}, how: '' }, admin: { open: {}, how: '' }, rental: { open: {}, how: '' } };
 
     function branchHowHtml(branch, key, howKey) {
         const st = BRANCH_STATE[branch];
@@ -3804,6 +3811,10 @@ function createApp(root, options) {
 
     function viewAdmin() {
         return branchView('admin');
+    }
+
+    function viewRental() {
+        return branchView('rental');
     }
 
     function procList() {
@@ -4042,6 +4053,9 @@ function createApp(root, options) {
             html += '<div class="law-panel"><div class="law-panel-head"><h2>الإداري بالتفصيل</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="admin">افتح القسم</button></div>'
                 + '<div class="law-form-intro">' + esc('دعوى الإلغاء والتعويض والقرارات التأديبية والطعن أمام الإدارية العليا وتنفيذ أحكام الإلغاء، كلها في تبويب «الإداري» بمواعيدها ومادتها.') + '</div></div>';
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>الإيجارات بالتفصيل</h2>'
+                + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="rental">افتح القسم</button></div>'
+                + '<div class="law-form-intro">' + esc('الامتداد القانوني وزيادة الأجرة في الإيجار القديم، والإخلاء وأسبابه، والتنازل والتأجير من الباطن، وأمر الطرد في الإيجار الجديد، وتنفيذ حكم الإخلاء — القديم والجديد متفرقين في كل إجراء بمواعيدهم ومادتهم.') + '</div></div>';
         }
         html += filingDisclaimer();
         html += '<input class="law-input" id="law-proc-search" type="search" placeholder="دوّر على نوع القضية أو الخطوة" value="' + esc(procQuery) + '" data-proc-search="1" />';
