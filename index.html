@@ -791,6 +791,17 @@ html, body { overflow-x: clip; max-width: 100%; }
   #law-print .lp-line{font-size:12.5px;color:#333;line-height:1.7}
   #law-print .lp-title{font-size:15px;margin:0 0 10px}
   #law-print .lp-body{font-family:"Noto Naskh Arabic",serif;font-size:13px;white-space:pre-wrap;margin:0;line-height:1.95}
+  #law-print .lp-sub{font-size:12.5px;color:#444;margin:0 0 10px}
+  #law-print .lp-sec{font-size:13px;font-weight:700;margin:14px 0 6px;color:#0b3c56}
+  #law-print table{width:100%;border-collapse:collapse;margin:0 0 12px;font-size:11px}
+  #law-print thead{display:table-header-group}
+  #law-print th,#law-print td{border:1px solid #9aa9b3;padding:4px 5px;text-align:right;vertical-align:top}
+  #law-print th{background:#eef3f6;font-weight:700}
+  #law-print tfoot td{font-weight:700;background:#f6f9fb}
+  #law-print .lp-num{font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr;text-align:left}
+  #law-print .lp-note{font-size:11px;color:#444;line-height:1.7;margin:0 0 8px}
+  #law-print .lp-sign{display:flex;justify-content:space-between;font-size:11.5px;margin-top:26px}
+  #law-print .law-meta{font-size:10px;color:#555}
 }
 
 
@@ -805,6 +816,13 @@ html, body { overflow-x: clip; max-width: 100%; }
 .law-perm-open { cursor: pointer; font-weight: 700; color: #2b6c8a; }
 .law-perm-changed { margin-top: 8px; font-size: 12.5px; color: #1f5d43; background: #eaf6ef; border: 1px solid #cfe8d9; border-radius: 8px; padding: 6px 8px; }
 .law-acc-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.law-acct-tbl { width: 100%; border-collapse: collapse; min-width: 520px; table-layout: auto; background: #fff; }
+.law-acct-tbl th, .law-acct-tbl td { padding: 7px 8px; font-size: 12px; text-align: right; border-bottom: 1px solid var(--law-rule); white-space: nowrap; width: auto; }
+.law-acct-tbl th { background: #f1f6f9; font-weight: 700; color: var(--law-ink2); font-size: 11.5px; }
+.law-acct-tbl tbody tr:last-child td { border-bottom: 0; }
+.law-acct-tbl tfoot td { font-weight: 700; background: #f7fbfd; }
+.law-acct-tbl .law-num, .law-acct-tbl td[data-num] { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+.law-acct-tbl td .law-meta { font-size: 10.5px; color: var(--law-ink3); margin-top: 2px; }
 .law-acc-table { table-layout: auto; min-width: 780px; }
 .law-acc-table--cases { min-width: 520px; }
 .law-acc-table th, .law-acc-table td { white-space: nowrap; }
@@ -1896,7 +1914,7 @@ function createApp(root, options) {
         });
     }
 
-    const ADMIN_ONLY_ACTS = ['edit', 'del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive', 'rec-approve', 'rec-reject', 'sub-approve', 'sub-reject', 'doc-approve', 'doc-reject'];
+    const ADMIN_ONLY_ACTS = ['acct-cat-del', 'edit', 'del', 'del-yes', 'member-create', 'member-reset', 'member-toggle', 'member-perms', 'member-del', 'member-del-yes', 'toggle-names', 'print-statement', 'edit-intake', 'intake-del', 'intake-del-yes', 'wipe', 'wipe-yes', 'import-yes', 'restore', 'archive', 'unarchive', 'rec-approve', 'rec-reject', 'sub-approve', 'sub-reject', 'doc-approve', 'doc-reject'];
 
     function isAdminUser() {
         return !auth || auth.role === 'admin';
@@ -1952,6 +1970,8 @@ function createApp(root, options) {
         'unarchive': 'undo',
         'csv': 'download',
         'print-report': 'printer',
+        'acct-print': 'printer',
+        'acct-csv': 'download',
         'print-invoice': 'printer',
         'print-statement': 'printer',
         'print-week': 'printer',
@@ -2983,16 +3003,49 @@ function createApp(root, options) {
         return html;
     }
 
-    /* ---- الحساب (شاشة تجريبية على الستيدجنج) ---- */
-    const LG_IN_CATS = ['دفعة أتعاب', 'أتعاب استشارة', 'مصاريف قضايا محصلة', 'إيراد آخر'];
-    const LG_OUT_CATS = ['مصاريف قضية', 'رسوم ودمغات', 'مواصلات', 'مصاريف مكتب', 'أتعاب محامي متعاون', 'مصروف آخر'];
-    const LG_METHODS = ['كاش', 'تحويل بنكي', 'محفظة موبايل', 'إنستاباي', 'شيك'];
+    /* ---- الحساب والمحاسبة: كتاب واحد بيتحسب من الحركات نفسها ---- */
+    const ACCT_ACCOUNTS = [['main', 'خزينة المكتب'], ['petty', 'عهدة المصروفات النثرية']];
+    const ACCT_DEFAULT_OUT = ['رسوم ودمغات', 'رسوم قضائية', 'تصوير وطباعة', 'انتقالات ومواصلات', 'أتعاب محامي متعاون', 'مصاريف مكتب', 'مصاريف نثرية', 'اشتراكات وخدمات', 'أخرى'];
+    const ACCT_DEFAULT_IN = ['دفعة أتعاب', 'أتعاب استشارة', 'مصاريف قضايا محصلة', 'إيراد آخر'];
+    const ACCT_METHODS = ['كاش', 'تحويل بنكي', 'محفظة موبايل', 'إنستاباي', 'شيك'];
+    let acctTab = 'over';
+    let acctMonth = todayISO().slice(0, 7);
+    let acctFrom = '';
+    let acctTo = '';
+
+    function acct() {
+        if (!db.acct || typeof db.acct !== 'object' || Array.isArray(db.acct)) { db.acct = {}; }
+        if (!Array.isArray(db.acct.catsOut) || !db.acct.catsOut.length) { db.acct.catsOut = ACCT_DEFAULT_OUT.slice(); }
+        if (!Array.isArray(db.acct.catsIn) || !db.acct.catsIn.length) { db.acct.catsIn = ACCT_DEFAULT_IN.slice(); }
+        return db.acct;
+    }
+
+    function acctCatList(dir) {
+        const out = dir === 'out';
+        const seen = {};
+        const list = [];
+        const push = (v) => { const s = String(v || '').trim(); if (s && !seen[s]) { seen[s] = 1; list.push(s); } };
+        (out ? acct().catsOut : acct().catsIn).forEach(push);
+        if (out) {
+            (db.expenses || []).forEach((e) => { if (e && e.category) { push(e.category); } });
+            (db.cash || []).forEach((c) => { if (c && c.cat) { push(c.cat); } });
+        }
+        ledger().entries.forEach((e) => { if (e && e.cat && e.cat !== 'عكس حركة' && ((e.dir === 'out') === out)) { push(e.cat); } });
+        return list;
+    }
+
+    function acctAccName(id) {
+        const hit = ACCT_ACCOUNTS.filter((a) => a[0] === id)[0];
+        return hit ? hit[1] : ACCT_ACCOUNTS[0][1];
+    }
+
     function ledger() {
         if (!db.ledger || typeof db.ledger !== 'object') { db.ledger = {}; }
         if (!db.ledger.opening || typeof db.ledger.opening !== 'object') { db.ledger.opening = { amount: '', date: '' }; }
         if (!Array.isArray(db.ledger.entries)) { db.ledger.entries = []; }
         return db.ledger;
     }
+
     function lgIso(v) {
         const t = String(v || '').trim();
         if (/^\d{4}-\d{2}-\d{2}/.test(t)) { return t.slice(0, 10); }
@@ -3000,52 +3053,322 @@ function createApp(root, options) {
         if (m) { return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
         return '';
     }
+
+    function lgAcc(r) { return (r && r.account === 'petty') ? 'petty' : 'main'; }
+
     function lgRows() {
         const rows = [];
         (db.payments || []).forEach((p) => {
             if (!p || !p.id) { return; }
-            rows.push({ id: p.id, src: 'payment', date: lgIso(p.date), dir: 'in', amount: num(p.amount), caseId: p.caseId || '', clientId: p.clientId || '', cat: 'دفعة أتعاب', method: p.method || '', ref: '', note: p.note || '' });
+            const rc = receiptOf(p.id);
+            rows.push({ id: p.id, src: 'payment', date: lgIso(p.date), dir: 'in', amount: num(p.amount), caseId: p.caseId || '', clientId: p.clientId || '', cat: 'دفعة أتعاب', method: p.method || '', ref: rc ? 'إيصال ' + rc.number : '', note: p.note || '', acc: lgAcc(p) });
         });
         (db.expenses || []).forEach((e) => {
             if (!e || !e.id) { return; }
-            rows.push({ id: e.id, src: 'expense', date: lgIso(e.date), dir: 'out', amount: num(e.amount), caseId: e.caseId || '', clientId: e.clientId || '', cat: e.kind || e.cat || 'مصروف', method: e.method || '', ref: '', note: e.note || '' });
+            rows.push({ id: e.id, src: 'expense', date: lgIso(e.date), dir: 'out', amount: num(e.amount), caseId: e.caseId || '', clientId: e.clientId || '', cat: e.category || e.kind || 'أخرى', method: e.method || '', ref: '', note: e.note || '', acc: lgAcc(e) });
+        });
+        (db.cash || []).forEach((c) => {
+            if (!c || !c.id) { return; }
+            rows.push({ id: c.id, src: 'cash', date: lgIso(c.date), dir: c.kind === 'out' ? 'out' : 'in', amount: num(c.amount), caseId: '', clientId: '', cat: c.cat || (c.kind === 'out' ? 'مصاريف نثرية' : 'إيداع خزينة'), method: 'كاش', ref: c.transfer ? 'تحويل بين الخزائن' : '', note: c.reason || '', acc: lgAcc(c), transfer: c.transfer || '', xfer: !!c.transfer });
         });
         ledger().entries.forEach((e, i) => {
             if (!e || !e.id) { return; }
-            rows.push({ id: e.id, src: 'entry', date: lgIso(e.date), dir: e.dir === 'out' ? 'out' : 'in', amount: num(e.amount), caseId: e.caseId || '', clientId: e.clientId || '', cat: e.cat || '', method: e.method || '', ref: e.ref || '', note: e.note || '', reversalOf: e.reversalOf || '', ord: i });
+            rows.push({ id: e.id, src: 'entry', date: lgIso(e.date), dir: e.dir === 'out' ? 'out' : 'in', amount: num(e.amount), caseId: e.caseId || '', clientId: e.clientId || '', cat: e.cat || '', method: e.method || '', ref: e.ref || '', note: e.note || '', reversalOf: e.reversalOf || '', acc: lgAcc(e), ord: i });
         });
         rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || ((a.ord || 0) - (b.ord || 0)));
         return rows;
     }
+
     function lgSum(rows) {
         let inn = 0, out = 0;
         rows.forEach((r) => { if (r.dir === 'out') { out += r.amount; } else { inn += r.amount; } });
         return { inn: inn, out: out, net: inn - out };
     }
+
     function lgOpening() { const o = ledger().opening; return { amount: num(o.amount), date: lgIso(o.date), set: String(o.amount || '').trim() !== '' }; }
-    function lgBalance() { return lgOpening().amount + lgSum(lgRows()).net; }
-    function lgMonthRows() {
-        const ym = String(todayISO()).slice(0, 7);
-        return lgRows().filter((r) => String(r.date).slice(0, 7) === ym);
+
+    function lgBalance(acc) {
+        let b = (!acc || acc === 'main') ? lgOpening().amount : 0;
+        lgRows().forEach((r) => { if (!acc || r.acc === acc) { b += (r.dir === 'out' ? -r.amount : r.amount); } });
+        return b;
     }
+
     function lgClientName(id) { const c = (db.clients || []).filter((x) => x && x.id === id)[0]; return c ? (c.name || '') : ''; }
     function lgCaseName(id) { const c = (db.cases || []).filter((x) => x && x.id === id)[0]; return c ? caseLabel(c) : 'بدون قضية'; }
+
     function lgSelect(id, opts, cur) {
         return '<select class="law-input" id="' + id + '">' + opts.map((o) => '<option value="' + esc(o[0]) + '"' + (String(cur || '') === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
     }
-    function viewAccounts() {
-        if (!can('fees')) { return '<div class="law-empty">شاشة الحساب بتفتح مع صلاحية الأتعاب.</div>'; }
+
+    function acctMonthEnd(ym) {
+        const p = String(ym || '').split('-');
+        const last = new Date(Number(p[0]), Number(p[1]), 0).getDate();
+        return p[0] + '-' + p[1] + '-' + pad2(last);
+    }
+
+    function acctPeriod() {
+        const a = lgIso(acctFrom);
+        const b = lgIso(acctTo);
+        if (a && b) {
+            const from = a <= b ? a : b;
+            const to = a <= b ? b : a;
+            return { from: from, to: to, label: 'من ' + dmy(from) + ' إلى ' + dmy(to), custom: true, ym: '' };
+        }
+        return { from: acctMonth + '-01', to: acctMonthEnd(acctMonth), label: monthLabel(acctMonth), custom: false, ym: acctMonth };
+    }
+
+    function acctSplit(p) {
+        const all = lgRows();
+        const before = all.filter((r) => r.date && r.date < p.from);
+        const inside = all.filter((r) => r.date && r.date >= p.from && r.date <= p.to);
+        return {
+            before: before,
+            inside: inside,
+            pnlBefore: before.filter((r) => !r.xfer),
+            pnl: inside.filter((r) => !r.xfer),
+            xferCount: inside.filter((r) => r.xfer).length
+        };
+    }
+
+    function acctByCat(rows, dir) {
+        const map = {};
+        rows.forEach((r) => {
+            if (r.dir !== dir || !r.amount) { return; }
+            const k = r.cat || 'بدون بند';
+            map[k] = (map[k] || 0) + r.amount;
+        });
+        return Object.keys(map).map((k) => [k, map[k]]).sort((x, y) => y[1] - x[1]);
+    }
+
+    function acctByCase(rows) {
+        const map = {};
+        rows.forEach((r) => {
+            if (!r.caseId) { return; }
+            if (!map[r.caseId]) { map[r.caseId] = { inn: 0, out: 0 }; }
+            if (r.dir === 'out') { map[r.caseId].out += r.amount; } else { map[r.caseId].inn += r.amount; }
+        });
+        return map;
+    }
+
+    function acctCaseAll() {
         const rows = lgRows();
-        const all = lgSum(rows);
-        const mon = lgSum(lgMonthRows());
+        return db.cases.map((c) => {
+            const paid = rows.filter((r) => r.caseId === c.id && r.dir !== 'out').reduce((a, r) => a + r.amount, 0);
+            const spent = rows.filter((r) => r.caseId === c.id && r.dir === 'out').reduce((a, r) => a + r.amount, 0);
+            return { c: c, fee: feeOf(c), paid: paid, spent: spent, net: paid - spent, due: feeOf(c) - paid };
+        });
+    }
+
+    function acctReceipts(p) {
+        const list = (Array.isArray(db.receipts) ? db.receipts : []).filter((r) => r && !r.void && lgIso(r.date) >= p.from && lgIso(r.date) <= p.to);
+        const pays = (db.payments || []).filter((x) => x && lgIso(x.date) >= p.from && lgIso(x.date) <= p.to);
+        const noReceipt = pays.filter((x) => !receiptOf(x.id));
+        return {
+            count: list.length,
+            total: list.reduce((a, r) => a + num(r.amount), 0),
+            from: list.length ? Math.min.apply(null, list.map((r) => Number(r.number) || 0)) : 0,
+            to: list.length ? Math.max.apply(null, list.map((r) => Number(r.number) || 0)) : 0,
+            pays: pays.length,
+            payTotal: pays.reduce((a, x) => a + num(x.amount), 0),
+            noReceipt: noReceipt
+        };
+    }
+
+    /* القسط اللي بيتعلم «مدفوع» بيسجل دفعة حقيقية بإيصال. الأقساط القديمة اللي اتعلمت
+       مدفوع قبل التعديل ده ما بترحّلش — عشان أرقام اتشافت ما تتغيرش ومايحصلش عدّ مرتين. */
+    function instPayment(row) {
+        if (!row || !row.id) { return null; }
+        if (row.paymentId) {
+            const ex = (db.payments || []).filter((p) => p && p.id === row.paymentId)[0];
+            if (ex) { return ex; }
+        }
+        const amount = num(row.amount);
+        if (!(amount > 0)) { return null; }
+        if (!Array.isArray(db.payments)) { db.payments = []; }
+        const pay = { id: uid('pay'), caseId: row.caseId || '', amount: amount, date: todayISO(), method: 'كاش', note: 'قسط مستحق ' + (row.dueDate ? dmy(row.dueDate) : ''), instId: row.id };
+        db.payments.push(pay);
+        logAdd('add', 'payment', logLabel('payment', pay));
+        const rc = issueReceipt(pay);
+        row.paymentId = pay.id;
+        row.receiptNo = rc ? rc.number : '';
+        return pay;
+    }
+
+    function instUnpay(row) {
+        if (!row) { return; }
+        const pid = row.paymentId || '';
+        if (pid) {
+            const pay = (db.payments || []).filter((p) => p && p.id === pid)[0];
+            if (pay) {
+                db.payments = (db.payments || []).filter((p) => p.id !== pid);
+                logAdd('delete', 'payment', 'شال دفعة القسط ' + money(num(pay.amount)));
+            }
+            const rc = (db.receipts || []).filter((r) => r && r.paymentId === pid)[0];
+            if (rc && !rc.void) {
+                rc.void = true; rc.voidedAt = new Date().toISOString();
+                logAdd('edit', 'receipt', 'إيصال رقم ' + rc.number + ' اتلغى مع إلغاء دفع القسط');
+            }
+        }
+        row.paymentId = '';
+        row.receiptNo = '';
+    }
+
+    function acctOldPaidInst() {
+        return (Array.isArray(db.installments) ? db.installments : []).filter((r) => r && r.paid && !r.paymentId).length;
+    }
+
+    function acctTable(headers, rows, foot) {
+        let html = '<table class="law-acct-tbl"><thead><tr>' + headers.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>';
+        if (!rows.length) { html += '<tr><td colspan="' + headers.length + '">مفيش بيانات في الفترة دي.</td></tr>'; }
+        rows.forEach((r) => { html += '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>'; });
+        html += '</tbody>';
+        if (foot) { html += '<tfoot><tr>' + foot.map((c) => '<td>' + c + '</td>').join('') + '</tr></tfoot>'; }
+        return html + '</table>';
+    }
+
+    function acctMoveRowHtml(r) {
+        const tag = r.xfer ? 'تحويل بين الخزائن' : (r.src === 'payment' ? 'دفعة' : (r.src === 'expense' ? 'مصروف' : (r.src === 'cash' ? 'خزينة' : (r.reversalOf ? 'عكس' : 'حركة'))));
+        return '<td>' + esc(r.date ? dmy(r.date) : '—') + '</td>'
+            + '<td>' + esc(r.note || tag) + '<div class="law-meta">' + esc(tag) + (r.ref ? ' · ' + esc(r.ref) : '') + '</div></td>'
+            + '<td>' + esc(r.cat || '—') + '</td>'
+            + '<td>' + esc(r.caseId ? lgCaseName(r.caseId) : '—') + '</td>'
+            + '<td>' + esc(acctAccName(r.acc)) + '</td>'
+            + '<td class="law-num">' + (r.dir === 'out' ? '—' : money(r.amount)) + '</td>'
+            + '<td class="law-num">' + (r.dir === 'out' ? money(r.amount) : '—') + '</td>';
+    }
+
+    function acctStatementBody(p) {
+        const sp = acctSplit(p);
         const op = lgOpening();
-        const bal = op.amount + all.net;
-        let html = '<div class="law-head"><h2>الحساب</h2><span class="law-head-note">كل الأرقام محسوبة من الحركات — مش محفوظة لوحدها.</span></div>';
-        html += '<div class="law-kpis">'
-            + kpi('الرصيد الحالي', money(bal), op.set ? 'من ' + dmy(op.date) : 'من غير رصيد افتتاحي')
-            + kpi('إيراد الشهر', money(mon.inn), 'الشهر الحالي')
-            + kpi('مصروفات الشهر', money(mon.out), 'الشهر الحالي')
-            + kpi('صافي الشهر', money(mon.net), 'إيراد ناقص مصروفات', mon.net < 0 ? 'bad' : '')
+        const opening = op.amount + lgSum(sp.pnlBefore).net;
+        const t = lgSum(sp.pnl);
+        const closing = opening + t.net;
+        const rc = acctReceipts(p);
+        let html = '<div class="lp-sec">ملخص الفترة</div>';
+        html += '<table><thead><tr><th>الرصيد الافتتاحي</th><th>إجمالي الإيرادات</th><th>إجمالي المصروفات</th><th>صافي الفترة</th><th>الرصيد الختامي</th></tr></thead>'
+            + '<tbody><tr><td class="lp-num">' + esc(money(opening)) + '</td><td class="lp-num">' + esc(money(t.inn)) + '</td><td class="lp-num">' + esc(money(t.out)) + '</td>'
+            + '<td class="lp-num">' + esc(money(t.net)) + '</td><td class="lp-num"><b>' + esc(money(closing)) + '</b></td></tr></tbody></table>';
+        if (op.set) { html += '<div class="lp-note">الرصيد الافتتاحي المسجل: ' + esc(money(op.amount)) + (op.date ? ' بتاريخ ' + esc(dmy(op.date)) : '') + ' — كل الأرقام بتتحسب من الحركات المسجلة.</div>'; }
+        const ins = acctByCat(sp.pnl, 'in');
+        const outs = acctByCat(sp.pnl, 'out');
+        html += '<div class="lp-sec">الإيرادات حسب البند</div>';
+        html += '<table><thead><tr><th>البند</th><th>المبلغ</th></tr></thead><tbody>'
+            + (ins.length ? ins.map((x) => '<tr><td>' + esc(x[0]) + '</td><td class="lp-num">' + esc(money(x[1])) + '</td></tr>').join('') : '<tr><td colspan="2">مفيش إيرادات في الفترة.</td></tr>')
+            + '</tbody><tfoot><tr><td>الإجمالي</td><td class="lp-num">' + esc(money(t.inn)) + '</td></tr></tfoot></table>';
+        html += '<div class="lp-sec">المصروفات حسب البند</div>';
+        html += '<table><thead><tr><th>البند</th><th>المبلغ</th></tr></thead><tbody>'
+            + (outs.length ? outs.map((x) => '<tr><td>' + esc(x[0]) + '</td><td class="lp-num">' + esc(money(x[1])) + '</td></tr>').join('') : '<tr><td colspan="2">مفيش مصروفات في الفترة.</td></tr>')
+            + '</tbody><tfoot><tr><td>الإجمالي</td><td class="lp-num">' + esc(money(t.out)) + '</td></tr></tfoot></table>';
+        html += '<div class="lp-sec">تفصيل الحركات</div>';
+        html += '<table><thead><tr><th>التاريخ</th><th>البيان</th><th>البند</th><th>القضية</th><th>الخزينة</th><th>داخل</th><th>خارج</th></tr></thead><tbody>'
+            + (sp.pnl.length ? sp.pnl.map((r) => '<tr>' + acctMoveRowHtml(r) + '</tr>').join('') : '<tr><td colspan="7">مفيش حركات في الفترة دي.</td></tr>')
+            + '</tbody><tfoot><tr><td colspan="5">الإجمالي</td><td class="lp-num">' + esc(money(t.inn)) + '</td><td class="lp-num">' + esc(money(t.out)) + '</td></tr></tfoot></table>';
+        const byCase = acctByCase(sp.pnl);
+        const caseIds = Object.keys(byCase);
+        html += '<div class="lp-sec">القضايا في الفترة</div>';
+        html += '<table><thead><tr><th>القضية</th><th>الموكل</th><th>محصل</th><th>مصروف</th><th>الصافي</th></tr></thead><tbody>'
+            + (caseIds.length ? caseIds.map((id) => {
+                const c = caseById(id);
+                const b = byCase[id];
+                return '<tr><td>' + esc(c ? caseLabel(c) : 'قضية محذوفة') + '</td><td>' + esc(c ? clientName(c.clientId) : '') + '</td>'
+                    + '<td class="lp-num">' + esc(money(b.inn)) + '</td><td class="lp-num">' + esc(money(b.out)) + '</td><td class="lp-num">' + esc(money(b.inn - b.out)) + '</td></tr>';
+            }).join('') : '<tr><td colspan="5">مفيش حركات مربوطة بقضايا في الفترة دي.</td></tr>')
+            + '</tbody></table>';
+        html += '<div class="lp-sec">الإيصالات</div>';
+        html += '<table><thead><tr><th>إيصالات صادرة</th><th>إجمالي الإيصالات</th><th>دفعات مسجلة</th><th>إجمالي الدفعات</th></tr></thead><tbody><tr>'
+            + '<td class="lp-num">' + esc(String(rc.count)) + (rc.count ? ' (من ' + esc(String(rc.from)) + ' إلى ' + esc(String(rc.to)) + ')' : '') + '</td>'
+            + '<td class="lp-num">' + esc(money(rc.total)) + '</td><td class="lp-num">' + esc(String(rc.pays)) + '</td><td class="lp-num">' + esc(money(rc.payTotal)) + '</td>'
+            + '</tr></tbody></table>';
+        if (rc.noReceipt.length) {
+            html += '<div class="lp-note">تنبيه: ' + esc(String(rc.noReceipt.length)) + ' دفعة في الفترة دي من غير إيصال — راجعها قبل تسليم الكشف.</div>';
+        }
+        if (sp.xferCount) { html += '<div class="lp-note">فيه ' + esc(String(sp.xferCount)) + ' حركة تحويل بين الخزائن مستبعدة من إجماليات الكشف (التحويل مش إيراد ولا مصروف).</div>'; }
+        html += '<div class="lp-note">الرصيد التراكمي بيفترض إن كل دفعة وكل مصروف بيتسجلوا على الخزينة. لو فيه حركة على البنك، سجّلها كحركة في «الحساب» بنفس التاريخ.</div>';
+        html += '<div class="lp-sign"><div>توقيع المكتب: ..............................</div><div>مراجعة الحسابات: ..............................</div></div>';
+        return html;
+    }
+
+    function printHtml(title, sub, bodyHtml) {
+        let box = document.getElementById('law-print');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'law-print';
+            document.body.appendChild(box);
+        }
+        const lines = officeLines();
+        box.innerHTML = '<div class="lp-head"><div class="lp-name">' + esc(lines[0] || '') + '</div>'
+            + lines.slice(1).map((l) => '<div class="lp-line">' + esc(l) + '</div>').join('') + '</div>'
+            + '<h1 class="lp-title">' + esc(title) + '</h1>'
+            + (sub ? '<div class="lp-sub">' + esc(sub) + '</div>' : '')
+            + bodyHtml;
+        setTimeout(() => { try { window.print(); } catch (e) { /* ignore */ } }, 250);
+    }
+
+    function acctCsvText(p) {
+        const sp = acctSplit(p);
+        const rows = [['التاريخ', 'البيان', 'البند', 'القضية', 'الخزينة', 'داخل', 'خارج', 'المرجع']];
+        sp.pnl.forEach((r) => {
+            rows.push([dmy(r.date), r.note || '', r.cat || '', r.caseId ? lgCaseName(r.caseId) : '', acctAccName(r.acc),
+                r.dir === 'out' ? '' : String(r.amount), r.dir === 'out' ? String(r.amount) : '', r.ref || '']);
+        });
+        const t = lgSum(sp.pnl);
+        rows.push(['', 'الإجمالي', '', '', '', String(t.inn), String(t.out), '']);
+        return rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    }
+
+    function acctSeg() {
+        const tabs = [['over', 'نظرة عامة'], ['cases', 'حسب القضية'], ['petty', 'المصروفات النثرية'], ['stmt', 'كشف الشهر']];
+        return '<div class="law-actions">' + tabs.map((t) => btn(t[1], 'acct-tab', { id: t[0] }, 'law-btn--sm ' + (acctTab === t[0] ? 'law-btn--primary' : 'law-btn--quiet'))).join('') + '</div>';
+    }
+
+    function acctMoveForm() {
+        const cats = acctCatList('in').map((x) => [x, x]).concat(acctCatList('out').filter((x) => acctCatList('in').indexOf(x) < 0).map((x) => [x, x]));
+        return '<div class="law-panel"><div class="law-panel-head"><h2>سجّل حركة</h2><span class="law-head-note">للإيراد أو المصروف اللي مش دفعة ولا مصروف قضية</span></div>'
+            + '<div class="law-grid">'
+            + '<label class="law-field"><span>التاريخ (يوم/شهر/سنة)</span><input class="law-input" id="lg-date" inputmode="numeric" dir="ltr" value="' + dmy(todayISO()) + '" placeholder="يوم/شهر/سنة" /></label>'
+            + '<label class="law-field"><span>الاتجاه</span>' + lgSelect('lg-dir', [['in', 'داخل (إيراد)'], ['out', 'خارج (مصروف)']], 'in') + '</label>'
+            + '<label class="law-field"><span>المبلغ</span><input class="law-input" id="lg-amount" inputmode="decimal" placeholder="0" /></label>'
+            + '<label class="law-field"><span>الخزينة</span>' + lgSelect('lg-acc', ACCT_ACCOUNTS, 'main') + '</label>'
+            + '<label class="law-field"><span>القضية</span>' + lgSelect('lg-case', [['', 'بدون قضية']].concat((db.cases || []).filter((c) => c && !caseArchived(c)).map((c) => [c.id, caseLabel(c)])), '') + '</label>'
+            + '<label class="law-field"><span>البند</span>' + lgSelect('lg-cat', cats, ACCT_DEFAULT_IN[0]) + '</label>'
+            + '<label class="law-field"><span>طريقة الدفع</span>' + lgSelect('lg-method', ACCT_METHODS.map((x) => [x, x]), ACCT_METHODS[0]) + '</label>'
+            + '<label class="law-field"><span>المرجع</span><input class="law-input" id="lg-ref" placeholder="رقم إيصال أو حوالة" /></label>'
+            + '<label class="law-field" style="grid-column:1/-1"><span>ملاحظة</span><input class="law-input" id="lg-note" /></label>'
+            + '</div><div class="law-actions">' + btn('سجّل الحركة', 'ledger-add', {}, 'law-btn--primary law-btn--sm') + '</div></div>';
+    }
+
+    function acctCatPanel() {
+        if (!isAdminUser()) { return ''; }
+        const list = (dir) => acctCatList(dir).map((c) => '<div class="law-row"><div class="law-row-main"><div class="law-name">' + esc(c) + '</div></div>'
+            + '<div class="law-row-side">' + btn('حذف', 'acct-cat-del', { dir: dir, id: c }, 'law-btn--quiet law-btn--sm') + '</div></div>').join('');
+        return '<div class="law-panel"><div class="law-panel-head"><h2>بنود الإيراد والمصروف</h2><span class="law-head-note">مدير المكتب بس</span></div>'
+            + '<div class="law-hint">البنود دي هي اللي بتظهر في شاشة المصاريف وفي كشف الحساب. لو مسحت بند، الحركات القديمة بتفضل ببندها.</div>'
+            + '<div class="law-grid">'
+            + '<label class="law-field"><span>بند مصروف جديد</span><input class="law-input" id="acct-newcat-out" placeholder="مثال: صيانة أجهزة" /></label>'
+            + '<label class="law-field"><span>بند إيراد جديد</span><input class="law-input" id="acct-newcat-in" placeholder="مثال: استشارة شركة" /></label>'
+            + '</div><div class="law-actions">'
+            + btn('ضيف بند مصروف', 'acct-cat-add', { dir: 'out' }, 'law-btn--sm')
+            + btn('ضيف بند إيراد', 'acct-cat-add', { dir: 'in' }, 'law-btn--sm') + '</div>'
+            + '<div class="law-head" style="margin-top:12px"><h2>بنود المصروف</h2></div>' + list('out')
+            + '<div class="law-head" style="margin-top:12px"><h2>بنود الإيراد</h2></div>' + list('in')
+            + '</div>';
+    }
+
+    function acctOverview() {
+        const rows = lgRows();
+        const p = acctPeriod();
+        const mon = acctSplit(p).pnl;
+        const t = lgSum(mon);
+        const op = lgOpening();
+        const mainBal = lgBalance('main');
+        const pettyBal = lgBalance('petty');
+        const w = p.custom ? 'الفترة' : 'الشهر';
+        let html = '<div class="law-kpis">'
+            + kpi('رصيد خزينة المكتب', money(mainBal), op.set ? 'من ' + dmy(op.date) : 'من غير رصيد افتتاحي')
+            + kpi('عهدة المصروفات النثرية', money(pettyBal), 'فلوس في اليد للمصاريف الصغيرة')
+            + kpi('إيراد ' + w, money(t.inn), mon.filter((r) => r.dir !== 'out').length + ' حركة', 'teal')
+            + kpi('مصروف ' + w, money(t.out), mon.filter((r) => r.dir === 'out').length + ' حركة')
+            + kpi('الصافي', money(t.net), 'إيراد ناقص مصروف', t.net < 0 ? 'bad' : 'teal')
             + '</div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>الرصيد الافتتاحي</h2>'
             + '<span class="law-head-note">' + (op.set ? 'محفوظ: ' + money(op.amount) + ' من ' + dmy(op.date) : 'لسه ما اتحددش') + '</span></div>'
@@ -3053,47 +3376,129 @@ function createApp(root, options) {
             + '<label class="law-field"><span>المبلغ</span><input class="law-input" id="lg-open-amount" inputmode="decimal" value="' + esc(op.set ? op.amount : '') + '" placeholder="0" /></label>'
             + '<label class="law-field"><span>تاريخ البداية (يوم/شهر/سنة)</span><input class="law-input" id="lg-open-date" inputmode="numeric" dir="ltr" value="' + esc(op.date ? dmy(op.date) : '') + '" placeholder="يوم/شهر/سنة" /></label>'
             + '</div><div class="law-actions">' + btn('حدّد الرصيد الافتتاحي', 'opening-save', {}, 'law-btn--primary law-btn--sm') + '</div></div>';
-        html += '<div class="law-panel"><div class="law-panel-head"><h2>سجّل حركة</h2><span class="law-head-note">الحركة بتتسجل مرة واحدة، والتصحيح بعكسها — مش بتتعدل.</span></div>'
-            + '<div class="law-grid">'
-            + '<label class="law-field"><span>التاريخ (يوم/شهر/سنة)</span><input class="law-input" id="lg-date" inputmode="numeric" dir="ltr" value="' + dmy(todayISO()) + '" placeholder="يوم/شهر/سنة" /></label>'
-            + '<label class="law-field"><span>الاتجاه</span>' + lgSelect('lg-dir', [['in', 'داخل (إيراد)'], ['out', 'خارج (مصروف)']], 'in') + '</label>'
-            + '<label class="law-field"><span>المبلغ</span><input class="law-input" id="lg-amount" inputmode="decimal" placeholder="0" /></label>'
-            + '<label class="law-field"><span>القضية</span>' + lgSelect('lg-case', [['', 'بدون قضية']].concat((db.cases || []).filter((c) => c && !caseArchived(c)).map((c) => [c.id, caseLabel(c)])), '') + '</label>'
-            + '<label class="law-field"><span>الموكل</span>' + lgSelect('lg-client', [['', 'بدون موكل']].concat((db.clients || []).filter((c) => c && c.id).map((c) => [c.id, c.name || ''])), '') + '</label>'
-            + '<label class="law-field"><span>البند</span>' + lgSelect('lg-cat', LG_IN_CATS.map((x) => [x, x]).concat(LG_OUT_CATS.map((x) => [x, x])), LG_IN_CATS[0]) + '</label>'
-            + '<label class="law-field"><span>طريقة الدفع</span>' + lgSelect('lg-method', LG_METHODS.map((x) => [x, x]), LG_METHODS[0]) + '</label>'
-            + '<label class="law-field"><span>المرجع</span><input class="law-input" id="lg-ref" placeholder="رقم إيصال أو حوالة" /></label>'
-            + '<label class="law-field" style="grid-column:1/-1"><span>ملاحظة</span><input class="law-input" id="lg-note" /></label>'
-            + '</div><div class="law-actions">' + btn('سجّل الحركة', 'ledger-add', {}, 'law-btn--primary law-btn--sm') + '</div></div>';
-        html += '<div class="law-panel"><div class="law-panel-head"><h2>الحركات</h2><span class="law-head-note">' + rows.length + ' حركة</span></div>';
-        if (!rows.length) { html += '<div class="law-empty">مفيش حركات لسه.</div>'; }
+        html += acctMoveForm();
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>آخر الحركات</h2><span class="law-head-note">' + rows.length + ' حركة مسجلة</span></div>';
+        const last = rows.slice().reverse().slice(0, 12);
+        if (!last.length) { html += '<div class="law-empty">مفيش حركات لسه. أول حركة ممكن تكون رصيد افتتاحي أو دفعة من موكل.</div>'; }
         else {
-            html += '<div class="law-acc-wrap"><table class="law-fee-table law-acc-table"><thead><tr><th>التاريخ</th><th>الاتجاه</th><th>المبلغ</th><th>القضية / الموكل</th><th>البند</th><th>الطريقة</th><th>ملاحظة</th><th></th></tr></thead><tbody>';
-            rows.slice().reverse().forEach((r) => {
-                const tag = r.src === 'payment' ? 'دفعة مسجلة' : (r.src === 'expense' ? 'مصروف مسجل' : (r.reversalOf ? 'عكس' : 'حركة'));
-                html += '<tr>'
-                    + '<td>' + esc(r.date ? dmy(r.date) : '—') + '</td>'
-                    + '<td>' + (r.dir === 'out' ? 'خارج' : 'داخل') + '</td>'
-                    + '<td>' + money(r.amount) + '</td>'
-                    + '<td>' + esc(lgCaseName(r.caseId)) + (r.clientId ? ' · ' + esc(lgClientName(r.clientId)) : '') + '</td>'
-                    + '<td>' + esc(r.cat) + '<div class="law-meta">' + esc(tag) + '</div></td>'
-                    + '<td>' + esc(r.method || '—') + '</td>'
-                    + '<td>' + esc(r.ref ? r.ref + (r.note ? ' — ' + r.note : '') : (r.note || '—')) + '</td>'
-                    + '<td>' + (r.reversalOf ? '' : btn('عكس', 'ledger-reverse', { kind: r.src, id: r.id }, 'law-btn--quiet law-btn--sm')) + '</td>'
-                    + '</tr>';
-            });
-            html += '</tbody></table></div>';
+            html += '<div class="law-acc-wrap">' + acctTable(['التاريخ', 'البيان', 'البند', 'القضية', 'الخزينة', 'داخل', 'خارج'],
+                last.map((r) => [esc(r.date ? dmy(r.date) : '—'),
+                    esc(r.note || '') + '<div class="law-meta">' + esc(r.src === 'payment' ? 'دفعة' : (r.src === 'expense' ? 'مصروف' : (r.src === 'cash' ? 'خزينة' : (r.reversalOf ? 'عكس' : 'حركة')))) + (r.ref ? ' · ' + esc(r.ref) : '') + '</div>',
+                    esc(r.cat || '—'), esc(r.caseId ? lgCaseName(r.caseId) : '—'), esc(acctAccName(r.acc)),
+                    r.dir === 'out' ? '—' : money(r.amount), r.dir === 'out' ? money(r.amount) : '—']), null) + '</div>';
         }
         html += '</div>';
-        html += '<div class="law-panel"><div class="law-panel-head"><h2>فلوس القضايا</h2><span class="law-head-note">المتفق مبلغ متوقع — مش إيراد.</span></div>'
-            + '<div class="law-acc-wrap"><table class="law-fee-table law-acc-table law-acc-table--cases"><thead><tr><th>القضية</th><th>المتفق</th><th>المدفوع</th><th>الباقي</th></tr></thead><tbody>';
-        (db.cases || []).filter((c) => c && !caseArchived(c)).forEach((c) => {
-            const paid = num(paidFor(c.id)) + lgRows().filter((r) => r.src === 'entry' && r.caseId === c.id && r.dir === 'in').reduce((t, r) => t + r.amount, 0);
-            const agreed = feeOf(c);
-            html += '<tr><td>' + esc(caseLabel(c)) + '</td><td>' + money(agreed) + '</td><td>' + money(paid) + '</td><td>' + money(agreed - paid) + '</td></tr>';
-        });
-        html += '</tbody></table></div></div>';
+        html += acctCatPanel();
         return html;
+    }
+
+    function acctCases() {
+        const rows = acctCaseAll();
+        const total = rows.reduce((a, r) => ({ paid: a.paid + r.paid, spent: a.spent + r.spent, fee: a.fee + r.fee }), { paid: 0, spent: 0, fee: 0 });
+        let html = '<div class="law-kpis">'
+            + kpi('إجمالي الأتعاب المتفق عليها', money(total.fee), rows.length + ' قضية')
+            + kpi('المحصل', money(total.paid), 'كل الدفعات المسجلة', 'teal')
+            + kpi('المصروف على القضايا', money(total.spent), 'مصاريف وحركات مربوطة بقضية')
+            + kpi('صافي القضايا', money(total.paid - total.spent), 'محصل ناقص مصروف', (total.paid - total.spent) < 0 ? 'bad' : 'teal')
+            + '</div>';
+        html += '<div class="law-section"><div class="law-meta">كل رقم هنا بيتحسب من الحركات: الدفعات والمصاريف والحركات اللي مربوطة بقضية. الأتعاب المتفق عليها مبلغ متوقع — مش إيراد.</div></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>كل قضية</h2><span class="law-head-note">من أول يوم لحد النهاردة</span></div><div class="law-acc-wrap">';
+        html += acctTable(['القضية', 'الموكل', 'الأتعاب', 'محصل', 'مصروف', 'الصافي', 'المتبقي'],
+            rows.map((r) => [esc(caseLabel(r.c)), esc(clientName(r.c.clientId)) + (caseArchived(r.c) ? ' <span class="law-meta">(مؤرشفة)</span>' : ''),
+                money(r.fee), money(r.paid), money(r.spent),
+                '<b' + (r.net < 0 ? ' class="law-due"' : '') + '>' + money(r.net) + '</b>', money(r.due)]),
+            ['الإجمالي', '', money(total.fee), money(total.paid), money(total.spent), money(total.paid - total.spent), money(total.fee - total.paid)]);
+        html += '</div></div>';
+        return html;
+    }
+
+    function acctPetty() {
+        const rows = lgRows().filter((r) => r.acc === 'petty');
+        const t = lgSum(rows);
+        const bal = lgBalance('petty');
+        let html = '<div class="law-kpis">'
+            + kpi('رصيد العهدة', money(bal), 'اللي في اليد دلوقتي', bal < 0 ? 'bad' : '')
+            + kpi('دخل العهدة', money(t.inn), 'تحويلات من خزينة المكتب')
+            + kpi('اتصرف من العهدة', money(t.out), rows.filter((r) => r.dir === 'out').length + ' مصروف')
+            + '</div>';
+        html += '<div class="law-hint">المصروفات النثرية فلوس في اليد للمصاريف الصغيرة اليومية. بتتموّل بتحويل من خزينة المكتب، وكل تحويل بيتسجل مرتين: صرف من الخزينة ودخول للعهدة — عشان الرصيدين يفضلوا متطابقين.</div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>موّل العهدة</h2><span class="law-head-note">تحويل من خزينة المكتب</span></div>'
+            + '<div class="law-grid">'
+            + '<label class="law-field"><span>المبلغ</span><input class="law-input" id="petty-amount" inputmode="decimal" placeholder="0" /></label>'
+            + '<label class="law-field"><span>التاريخ (يوم/شهر/سنة)</span><input class="law-input" id="petty-date" inputmode="numeric" dir="ltr" value="' + dmy(todayISO()) + '" placeholder="يوم/شهر/سنة" /></label>'
+            + '<label class="law-field" style="grid-column:1/-1"><span>ملاحظة</span><input class="law-input" id="petty-note" placeholder="عهدة مصروفات شهر..." /></label>'
+            + '</div><div class="law-actions">' + btn('حوّل للعهدة', 'petty-topup', {}, 'law-btn--primary law-btn--sm')
+            + btn('سجّل مصروف نثري', 'new', { kind: 'expense', acc: 'petty' }, 'law-btn--sm') + '</div></div>';
+        if (form && form.kind === 'expense' && form.acc === 'petty') { html += expenseForm(); }
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>مصروفات العهدة حسب البند</h2></div><div class="law-acc-wrap">'
+            + acctTable(['البند', 'المبلغ'], acctByCat(rows, 'out').map((x) => [esc(x[0]), money(x[1])]), ['الإجمالي', money(t.out)]) + '</div></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>حركات العهدة</h2><span class="law-head-note">' + rows.length + ' حركة</span></div><div class="law-acc-wrap">'
+            + acctTable(['التاريخ', 'البيان', 'البند', 'داخل', 'خارج'],
+                rows.slice().reverse().map((r) => [esc(r.date ? dmy(r.date) : '—'), esc(r.note || (r.dir === 'out' ? 'مصروف' : 'تحويل')), esc(r.cat || '—'),
+                    r.dir === 'out' ? '—' : money(r.amount), r.dir === 'out' ? money(r.amount) : '—']), null) + '</div></div>';
+        return html;
+    }
+
+    function acctStatementView() {
+        const p = acctPeriod();
+        const sp = acctSplit(p);
+        const t = lgSum(sp.pnl);
+        const op = lgOpening();
+        const opening = op.amount + lgSum(sp.pnlBefore).net;
+        const rc = acctReceipts(p);
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>كشف حساب</h2><span class="law-head-note">' + esc(p.label) + '</span></div>'
+            + '<div class="law-actions">'
+            + btn('الشهر اللي فات', 'acct-month', { id: shiftMonth(acctMonth, -1) }, 'law-btn--quiet law-btn--sm')
+            + btn('الشهر ده', 'acct-month', { id: todayISO().slice(0, 7) }, 'law-btn--sm')
+            + btn('الشهر الجاي', 'acct-month', { id: shiftMonth(acctMonth, 1) }, 'law-btn--quiet law-btn--sm')
+            + btn('طباعة / PDF', 'acct-print', {}, 'law-btn--primary law-btn--sm')
+            + btn('تنزيل CSV', 'acct-csv', {}, 'law-btn--quiet law-btn--sm')
+            + '</div>'
+            + '<div class="law-grid">'
+            + '<label class="law-field"><span>من تاريخ (يوم/شهر/سنة)</span><input class="law-input" id="acct-from" inputmode="numeric" dir="ltr" value="' + esc(acctFrom ? dmy(acctFrom) : '') + '" placeholder="يوم/شهر/سنة" /></label>'
+            + '<label class="law-field"><span>إلى تاريخ (يوم/شهر/سنة)</span><input class="law-input" id="acct-to" inputmode="numeric" dir="ltr" value="' + esc(acctTo ? dmy(acctTo) : '') + '" placeholder="يوم/شهر/سنة" /></label>'
+            + '</div><div class="law-actions">' + btn('طبّق الفترة', 'acct-range', {}, 'law-btn--sm')
+            + btn('رجّع للشهر', 'acct-range-clear', {}, 'law-btn--quiet law-btn--sm') + '</div>'
+            + '<div class="law-hint">الفترة الافتراضية شهر ميلادي كامل. لو المحاسب طلب فترة تانية (ربع سنة أو من تاريخ لتاريخ) اكتبها فوق.</div></div>';
+        html += '<div class="law-kpis">'
+            + kpi('الرصيد الافتتاحي', money(opening), p.label)
+            + kpi('إيراد الفترة', money(t.inn), 'داخل', 'teal')
+            + kpi('مصروف الفترة', money(t.out), 'خارج')
+            + kpi('صافي الفترة', money(t.net), 'إيراد ناقص مصروف', t.net < 0 ? 'bad' : 'teal')
+            + kpi('الرصيد الختامي', money(opening + t.net), 'آخر الفترة')
+            + '</div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>الإيرادات حسب البند</h2></div><div class="law-acc-wrap">'
+            + acctTable(['البند', 'المبلغ'], acctByCat(sp.pnl, 'in').map((x) => [esc(x[0]), money(x[1])]), ['الإجمالي', money(t.inn)]) + '</div></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>المصروفات حسب البند</h2></div><div class="law-acc-wrap">'
+            + acctTable(['البند', 'المبلغ'], acctByCat(sp.pnl, 'out').map((x) => [esc(x[0]), money(x[1])]), ['الإجمالي', money(t.out)]) + '</div></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>تفصيل الحركات</h2><span class="law-head-note">' + sp.pnl.length + ' حركة</span></div><div class="law-acc-wrap">'
+            + acctTable(['التاريخ', 'البيان', 'البند', 'القضية', 'الخزينة', 'داخل', 'خارج'],
+                sp.pnl.map((r) => [esc(r.date ? dmy(r.date) : '—'), esc(r.note || ''), esc(r.cat || '—'), esc(r.caseId ? lgCaseName(r.caseId) : '—'), esc(acctAccName(r.acc)),
+                    r.dir === 'out' ? '—' : money(r.amount), r.dir === 'out' ? money(r.amount) : '—']),
+                ['الإجمالي', '', '', '', '', money(t.inn), money(t.out)]) + '</div></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>مطابقة الإيصالات</h2><span class="law-head-note">' + (rc.noReceipt.length ? 'فيه فرق' : 'متطابق') + '</span></div>'
+            + '<div class="law-meta">إيصالات صادرة: ' + rc.count + (rc.count ? ' (من ' + rc.from + ' إلى ' + rc.to + ')' : '') + ' بإجمالي ' + esc(money(rc.total))
+            + ' · دفعات مسجلة: ' + rc.pays + ' بإجمالي ' + esc(money(rc.payTotal)) + '</div>';
+        if (rc.noReceipt.length) {
+            html += '<div class="law-hint">' + rc.noReceipt.length + ' دفعة في الفترة دي من غير إيصال — ممكن تطبع الإيصال من تبويب الأتعاب قبل تسليم الكشف.</div>';
+        }
+        html += '</div>';
+        const oldPaid = acctOldPaidInst();
+        if (oldPaid) {
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>أقساط قديمة متعلمة «مدفوع»</h2><span class="law-head-note">' + oldPaid + ' قسط</span></div>'
+                + '<div class="law-hint">الـ ' + oldPaid + ' قسط دول اتعلموا «مدفوع» قبل ما نوصّل دفع القسط بالدفعة والإيصال، فمش لهم دفعة مسجلة ومش داخلين في إيراد الكشف. دي أرقام قديمة ما اتغيّرتش. لو عايز ترحّلها لدفعات وإيصالات، قولّي وأعملها بمراجعتك.</div></div>';
+        }
+        return html;
+    }
+
+    function viewAccounts() {
+        if (!can('fees')) { return '<div class="law-empty">شاشة الحساب بتفتح مع صلاحية الأتعاب.</div>'; }
+        let html = '<div class="law-head"><h2>الحساب</h2><span class="law-head-note">كل الأرقام محسوبة من الحركات — مش محفوظة لوحدها.</span></div>';
+        html += acctSeg();
+        if (acctTab === 'cases') { return html + acctCases(); }
+        if (acctTab === 'petty') { return html + acctPetty(); }
+        if (acctTab === 'stmt') { return html + acctStatementView(); }
+        return html + acctOverview();
     }
 
     /* ---- who saved last (admins only; the rows are the audit trail that already exists) ---- */
@@ -5947,7 +6352,8 @@ function createApp(root, options) {
             + caseSelect('caseId', preset, { wide: true, label: 'القضية', emptyLabel: 'اختار القضية' })
             + field('amount', 'المبلغ (ج.م)', id ? String(e.amount || '') : '', { type: 'number', inputmode: 'numeric', required: true })
             + field('date', 'التاريخ', e.date || todayISO(), { type: 'date' })
-            + field('category', 'النوع', e.category || EXP_CATS[0], { type: 'select', options: optionsOf(EXP_CATS) })
+            + field('category', 'البند', e.category || acctCatList('out')[0], { type: 'select', options: optionsOf(acctCatList('out')) })
+            + field('account', 'الخزينة', e.account || ((form && form.acc) ? form.acc : 'main'), { type: 'select', options: ACCT_ACCOUNTS.map((a) => ({ value: a[0], label: a[1] })) })
             + field('note', 'الوصف', e.note || '', { wide: true, placeholder: 'رسوم إيداع، انتقالات، تصوير مستندات...' })
             + '</div>'
             + '<div class="law-form-foot">' + btn('حفظ', 'save', {}, 'law-btn--primary')
@@ -6042,21 +6448,25 @@ function createApp(root, options) {
             + field('kind', 'النوع', r.kind || 'in', { type: 'select', options: [{ value: 'in', label: 'إيداع' }, { value: 'out', label: 'صرف' }] })
             + field('amount', 'المبلغ (ج.م)', id ? String(r.amount || '') : '', { type: 'number', inputmode: 'numeric', required: true })
             + field('date', 'التاريخ', r.date || todayISO(), { type: 'date' })
+            + field('account', 'الخزينة', r.account || 'main', { type: 'select', options: ACCT_ACCOUNTS.map((a) => ({ value: a[0], label: a[1] })) })
+            + field('cat', 'البند (للمصروف)', r.cat || 'مصاريف نثرية', { type: 'select', options: optionsOf(acctCatList('out')) })
             + field('reason', 'البيان', r.reason || '', { wide: true, placeholder: 'إيداع من تحصيل، مصروف نقدي، عهدة...' })
             + '</div>'
             + '<div class="law-form-foot">' + btn('حفظ', 'save', {}, 'law-btn--primary')
             + btn('إلغاء', 'cancel', {}, 'law-btn--quiet') + '</div></form>';
     }
 
-    function cashBalance() {
-        const rows = Array.isArray(db.cash) ? db.cash : [];
-        return rows.reduce((acc, r) => acc + (r.kind === 'out' ? -1 : 1) * (Number(r.amount) || 0), 0);
+    function cashBalance(acc) {
+        const want = acc || 'main';
+        const rows = (Array.isArray(db.cash) ? db.cash : []).filter((r) => r && ((r.account === 'petty') ? 'petty' : 'main') === want);
+        return rows.reduce((a, r) => a + (r.kind === 'out' ? -1 : 1) * (Number(r.amount) || 0), 0);
     }
 
     function viewCash() {
-        const rows = (Array.isArray(db.cash) ? db.cash : []).slice()
+        const rows = (Array.isArray(db.cash) ? db.cash : []).filter((r) => r && ((r.account === 'petty') ? 'petty' : 'main') === 'main')
             .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-        const bal = cashBalance();
+        const bal = cashBalance('main');
+        const pettyBal = cashBalance('petty');
         let html = '<div class="law-head"><h2>الخزينة</h2><span class="law-head-note">' + rows.length + ' حركة</span>'
             + btn('حركة جديدة', 'new', { kind: 'cash' }, 'law-btn--primary law-btn--sm') + '</div>';
         if (form && form.kind === 'cash') { html += cashForm(); }
@@ -6064,8 +6474,9 @@ function createApp(root, options) {
             + kpi('رصيد الخزينة', money(bal), 'إيداعات ناقص مصروفات', bal < 0 ? 'bad' : '')
             + kpi('إجمالي الإيداعات', money(rows.filter((r) => r.kind !== 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), rows.length + ' حركة')
             + kpi('إجمالي المصروفات', money(rows.filter((r) => r.kind === 'out').reduce((a, r) => a + (Number(r.amount) || 0), 0)), 'من الخزينة')
+            + kpi('عهدة المصروفات النثرية', money(pettyBal), 'من تبويب الحساب', pettyBal < 0 ? 'bad' : '')
             + '</div>';
-        html += '<div class="law-section"><div class="law-meta">الخزينة دي رصيد نقدي واحد للمكتب: كل إيداع وكل صرف بيتسجل هنا بتاريخه وبيانه، والرصيد بيتحسب من الحركات.</div></div>';
+        html += '<div class="law-section"><div class="law-meta">الخزينة دي رصيد نقدي واحد للمكتب: كل إيداع وكل صرف بيتسجل هنا بتاريخه وبيانه، والرصيد بيتحسب من الحركات. عهدة المصروفات النثرية بتتموّل من هنا بتحويل، وتفاصيلها في تبويب «الحساب».</div></div>';
         html += rows.length ? rows.map((r) => {
             const out = r.kind === 'out';
             return '<div class="law-row"><div class="law-row-main">'
@@ -8501,7 +8912,7 @@ function createApp(root, options) {
             const amt = num(v.amount);
             if (!(amt > 0)) { setFlash('اكتب مبلغ صحيح'); return; }
             const cid = id || uid('cash');
-            const rec = { id: cid, kind: (v.kind === 'out' ? 'out' : 'in'), amount: amt, date: v.date || todayISO(), reason: v.reason || '', by: logWho() };
+            const rec = { id: cid, kind: (v.kind === 'out' ? 'out' : 'in'), amount: amt, date: v.date || todayISO(), reason: v.reason || '', by: logWho(), account: v.account === 'petty' ? 'petty' : 'main', cat: v.cat || '' };
             const i = db.cash.findIndex((x) => x && x.id === cid);
             if (i >= 0) { db.cash[i] = Object.assign({}, db.cash[i], rec); } else { db.cash.push(rec); }
             logAdd(i >= 0 ? 'edit' : 'add', 'cash', (rec.kind === 'out' ? 'صرف ' : 'إيداع ') + money(rec.amount) + (rec.reason ? ' — ' + rec.reason : ''));
@@ -8602,6 +9013,7 @@ function createApp(root, options) {
         } else if (kind === 'payment') {
             upsert(db.payments, 'payment', id, {
                 caseId: v.caseId || '', amount: num(v.amount), date: v.date || '', method: v.method || 'كاش', note: v.note || '',
+                account: v.account === 'petty' ? 'petty' : 'main',
             });
         } else if (kind === 'deadline') {
             upsert(db.deadlines, 'deadline', id, {
@@ -8610,6 +9022,7 @@ function createApp(root, options) {
         } else if (kind === 'expense') {
             upsert(db.expenses, 'expense', id, {
                 caseId: v.caseId || '', amount: num(v.amount), date: v.date || '', category: v.category || 'أخرى', note: v.note || '',
+                account: v.account === 'petty' ? 'petty' : 'main',
             });
         } else if (kind === 'note') {
             upsert(db.notes, 'note', id, {
@@ -8979,10 +9392,15 @@ function createApp(root, options) {
         } else if (act === 'inst-pay' || act === 'inst-unpay') {
             const row = (db.installments || []).find((x) => x && x.id === data.id);
             if (row) {
+                if (act === 'inst-pay') {
+                    if (!instPayment(row)) { setFlash('القسط من غير مبلغ — اكتب مبلغ القسط الأول'); paintFlash(); return; }
+                } else {
+                    instUnpay(row);
+                }
                 row.paid = act === 'inst-pay';
                 row.paidAt = row.paid ? new Date().toISOString() : '';
                 logAdd('edit', 'inst', (row.paid ? 'دفع قسط ' : 'إلغاء دفع قسط ') + money(Number(row.amount) || 0));
-                save(); render(); setFlash(row.paid ? 'اتسجل مدفوع' : 'اتلغى الدفع');
+                save(); render(); setFlash(row.paid ? 'اتسجل مدفوع — واتسجلت دفعة بإيصال' : 'اتلغى الدفع واتشالت الدفعة');
             }
         } else if (act === 'alerts-refresh') {
             alertsData = null; render();
@@ -9494,8 +9912,10 @@ function createApp(root, options) {
             const cat = g('lg-cat');
             ledger().entries.push({
                 id: uid('lg'), createdAt: new Date().toISOString(), date: date, dir: dir, amount: amount,
-                caseId: g('lg-case'), clientId: g('lg-client'), cat: cat, method: g('lg-method'), ref: g('lg-ref'), note: g('lg-note')
+                caseId: g('lg-case'), clientId: g('lg-client'), cat: cat, method: g('lg-method'), ref: g('lg-ref'), note: g('lg-note'),
+                account: g('lg-acc') === 'petty' ? 'petty' : 'main'
             });
+            logAdd('add', 'acct', (dir === 'out' ? 'صرف ' : 'إيراد ') + money(amount) + (cat ? ' — ' + cat : ''));
             save();
             setFlash('اتسجلت حركة ' + (dir === 'out' ? 'خارج' : 'داخل') + ' بمبلغ ' + money(amount));
             render(); paintFlash();
@@ -9509,6 +9929,7 @@ function createApp(root, options) {
                 ref: 'عكس ' + row.id, note: 'عكس ' + (row.src === 'payment' ? 'دفعة' : (row.src === 'expense' ? 'مصروف' : 'حركة')) + ' بتاريخ ' + (row.date ? dmy(row.date) : '—'),
                 reversalOf: row.id
             });
+            logAdd('edit', 'acct', 'عكس حركة ' + money(row.amount) + (row.cat ? ' — ' + row.cat : ''));
             save();
             setFlash('اتسجل عكس الحركة — الأصل ما اتعدلش');
             render(); paintFlash();
@@ -9518,9 +9939,65 @@ function createApp(root, options) {
             const val = a ? String(a.value || '').trim() : '';
             if (val === '' || isNaN(Number(String(val).replace(/,/g, '')))) { setFlash('اكتب مبلغ الرصيد الافتتاحي'); paintFlash(); return; }
             ledger().opening = { amount: num(val), date: lgIso(d ? d.value : '') || todayISO() };
+            logAdd('edit', 'acct', 'الرصيد الافتتاحي ' + money(num(val)));
             save();
             setFlash('الرصيد الافتتاحي اتحدد');
             render(); paintFlash();
+        } else if (act === 'acct-tab') {
+            acctTab = ['over', 'cases', 'petty', 'stmt'].indexOf(String(data.id)) >= 0 ? String(data.id) : 'over';
+            render();
+        } else if (act === 'acct-month') {
+            acctMonth = String(data.id || acctMonth);
+            acctFrom = ''; acctTo = '';
+            render();
+        } else if (act === 'acct-range') {
+            const fEl = root.querySelector('#acct-from');
+            const tEl = root.querySelector('#acct-to');
+            const a = lgIso(fEl ? fEl.value : '');
+            const b = lgIso(tEl ? tEl.value : '');
+            if (!a || !b) { setFlash('اكتب تاريخ البداية وتاريخ النهاية'); paintFlash(); return; }
+            acctFrom = a; acctTo = b;
+            render(); setFlash('الفترة اتحددت');
+        } else if (act === 'acct-range-clear') {
+            acctFrom = ''; acctTo = ''; render();
+        } else if (act === 'acct-print') {
+            const pp = acctPeriod();
+            printHtml('كشف حساب — ' + pp.label, 'اتطبع ' + dmy(todayISO()) + ' — ' + logWho(), acctStatementBody(pp));
+        } else if (act === 'acct-csv') {
+            const pp = acctPeriod();
+            downloadCsv('كشف-' + (pp.ym || pp.from) + '.csv', acctCsvText(pp));
+            setFlash('تم تنزيل كشف الحساب');
+        } else if (act === 'acct-cat-add') {
+            const dir = data.dir === 'in' ? 'in' : 'out';
+            const el2 = root.querySelector(dir === 'in' ? '#acct-newcat-in' : '#acct-newcat-out');
+            const v = el2 ? String(el2.value || '').trim() : '';
+            if (!v) { setFlash('اكتب اسم البند'); paintFlash(); return; }
+            const list2 = dir === 'in' ? acct().catsIn : acct().catsOut;
+            if (list2.indexOf(v) >= 0) { setFlash('البند ده موجود بالفعل'); paintFlash(); return; }
+            list2.push(v);
+            logAdd('add', 'acct', 'بند ' + (dir === 'in' ? 'إيراد' : 'مصروف') + ': ' + v);
+            save(); render(); setFlash('اتضاف البند: ' + v);
+        } else if (act === 'acct-cat-del') {
+            const dir = data.dir === 'in' ? 'in' : 'out';
+            const name = String(data.id || '');
+            const cur = dir === 'in' ? acct().catsIn : acct().catsOut;
+            db.acct[dir === 'in' ? 'catsIn' : 'catsOut'] = cur.filter((x) => x !== name);
+            logAdd('delete', 'acct', 'شال بند ' + (dir === 'in' ? 'إيراد' : 'مصروف') + ': ' + name);
+            save(); render(); setFlash('اتشال البند');
+        } else if (act === 'petty-topup') {
+            const amtEl = root.querySelector('#petty-amount');
+            const dateEl = root.querySelector('#petty-date');
+            const noteEl = root.querySelector('#petty-note');
+            const amt = num(amtEl ? amtEl.value : '');
+            const date = lgIso(dateEl ? dateEl.value : '') || todayISO();
+            const note = noteEl ? String(noteEl.value || '').trim() : '';
+            if (!(amt > 0)) { setFlash('اكتب مبلغ أكبر من صفر'); paintFlash(); return; }
+            if (!Array.isArray(db.cash)) { db.cash = []; }
+            const tid = uid('trf');
+            db.cash.push({ id: uid('cash'), kind: 'out', amount: amt, date: date, reason: 'تحويل لعهدة المصروفات النثرية' + (note ? ' — ' + note : ''), cat: 'تحويل بين الخزائن', account: 'main', transfer: tid, by: logWho() });
+            db.cash.push({ id: uid('cash'), kind: 'in', amount: amt, date: date, reason: 'عهدة من خزينة المكتب' + (note ? ' — ' + note : ''), cat: 'تحويل بين الخزائن', account: 'petty', transfer: tid, by: logWho() });
+            logAdd('add', 'cash', 'تحويل ' + money(amt) + ' لعهدة المصروفات النثرية');
+            save(); render(); setFlash('اتحول ' + money(amt) + ' للعهدة');
         } else if (act === 'archive') {
             const ac = caseById(data.id);
             if (!ac) { return; }
