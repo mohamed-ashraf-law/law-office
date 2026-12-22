@@ -967,6 +967,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/criminal.js"></script>
 <script src="./data/civil.js"></script>
 <script src="./data/commercial.js"></script>
+<script src="./data/cheque.js"></script>
 <script src="./data/personal.js"></script>
 <script src="./data/labor.js"></script>
 <script src="./data/admin.js"></script>
@@ -986,6 +987,8 @@ const CRIMINAL = window.CRIMINAL_DATA || {};
 const CIVIL = window.CIVIL_DATA || {};
 
 const COMMERCIAL = window.COMMERCIAL_DATA || {};
+
+const CHEQUE = window.CHEQUE_DATA || {};
 
 const PERSONAL = window.PERSONAL_DATA || {};
 
@@ -2091,6 +2094,7 @@ function createApp(root, options) {
         ['criminal', 'الإجراءات الجنائية', 'procedures'],
         ['civil', 'المدني', 'procedures'],
         ['commercial', 'التجاري', 'procedures'],
+        ['cheque', 'الشيك', 'procedures'],
         ['personal', 'الأحوال الشخصية', 'procedures'],
         ['labor', 'العمالي', 'procedures'],
         ['admin', 'الإداري', 'procedures'],
@@ -2113,7 +2117,7 @@ function createApp(root, options) {
         { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
         { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
         { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
-        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'periods'] },
+        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'cheque', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'periods'] },
         { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
         { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
     ];
@@ -2618,6 +2622,7 @@ function createApp(root, options) {
         if (view === 'criminal') return viewCriminal();
         if (view === 'civil') return viewCivil();
         if (view === 'commercial') return viewCommercial();
+        if (view === 'cheque') return viewCheque();
         if (view === 'personal') return viewPersonal();
         if (view === 'labor') return viewLabor();
         if (view === 'admin') return viewAdmin();
@@ -2853,7 +2858,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'cheque', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2877,6 +2882,7 @@ function createApp(root, options) {
         criminal: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4',
         civil: 'M12 4v16M5 8h14M7 8l-3 6h6zM17 8l-3 6h6zM8 20h8',
         commercial: 'M3 7h18v4H3zM5 11v9h14v-9M9 20v-5h6v5M7 4h10l1 3H6z',
+        cheque: 'M3 7h18v11H3zM3 11h18M7 15h4M15 15h2',
         personal: 'M12 20s-6-4-6-9a3.5 3.5 0 016-2 3.5 3.5 0 016 2c0 5-6 9-6 9z',
         labor: 'M4 8h16v3H4zM6 11v9h12v-9M10 11v9M14 11v9M9 5h6v3H9z',
         admin: 'M3 20h18M5 20V9l7-4 7 4v11M9 20v-6h6v6',
@@ -4090,11 +4096,11 @@ function createApp(root, options) {
     }
 
     /* ---- legal branch guides: المدني دلوقتي، وباقي الفروع بنفس الشكل ---- */
-    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, personal: PERSONAL, labor: LABOR, admin: ADMIN, rental: RENTAL, taxes: TAXES, nonmuslim: NONMUSLIM };
-    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', personal: 'الأحوال الشخصية', labor: 'العمالي', admin: 'الإداري', rental: 'الإيجارات', taxes: 'الضرائب', nonmuslim: 'غير المسلمين' };
+    const BRANCH_DATA = { civil: CIVIL, commercial: COMMERCIAL, cheque: CHEQUE, personal: PERSONAL, labor: LABOR, admin: ADMIN, rental: RENTAL, taxes: TAXES, nonmuslim: NONMUSLIM };
+    const BRANCH_TITLES = { civil: 'المدني', commercial: 'التجاري', cheque: 'الشيك', personal: 'الأحوال الشخصية', labor: 'العمالي', admin: 'الإداري', rental: 'الإيجارات', taxes: 'الضرائب', nonmuslim: 'غير المسلمين' };
     const BRANCH_INTRO = {
         civil: 'اضغط السهم اللي جنب اسم الإجراء يفتح أوراقه وخطواته بالترتيب ومواعيده، وكل ميعاد جنبه المادة اللي بتحكمه. وكل تنويه تحت الاسم هو الشائع الغلط وسبب عدم صحته.',
-        commercial: 'نفس الشكل: اضغط السهم يفتح أوراق الإجراء وخطواته ومواعيده بمادتها، والتنويه تحت الاسم بيصحح الشائع الغلط. الشيك والكمبيالة والإفلاس والسجل التجاري والوكالة التجارية كلهم هنا.'
+        commercial: 'نفس الشكل: اضغط السهم يفتح أوراق الإجراء وخطواته ومواعيده بمادتها، والتنويه تحت الاسم بيصحح الشائع الغلط. الكمبيالة والإفلاس والسجل التجاري والوكالة التجارية هنا، أما الشيك فله تبويب مستقل «الشيك» وده بيحيل عليه.'
 ,
         personal: 'دعاوى محاكم الأسرة بنفس الشكل: النفقة والتطليق والخلع والحضانة والمهر وتنفيذ أحكام الأسرة والإشهاد بالوفاة والوراثة، وكل ميعاد جنبه مادته من قانون ١ لسنة ٢٠٠٠ وقوانين الأحوال الشخصية.'
 ,
@@ -4103,9 +4109,10 @@ function createApp(root, options) {
         admin: 'دعاوى مجلس الدولة بنفس الشكل: الإلغاء والتعويض والقرارات التأديبية والطعن وتنفيذ أحكام الإلغاء، وكل ميعاد جنبه مادته من قانون مجلس الدولة ٤٧ لسنة ١٩٧٢.',
         rental: 'الإيجار القديم والجديد جنب بعض في كل إجراء: الامتداد والإخلاء والتنازل وزيادة الأجرة وتنفيذ الطرد، وكل ميعاد جنبه مادته من ٤٩/١٩٧٧ و١٣٦/١٩٨١ و٤/١٩٩٦ والقانون المدني.',
         taxes: 'الإجراءات الضريبية كلها من ٢٠٦/٢٠٢٠: التسجيل والإقرارات والفحص والربط والطعن والتحصيل والغرامات، مع وعاء كل ضريبة من قانونها — وكل ميعاد جنبه مادته.',
-        nonmuslim: 'أحكام غير المسلمين على أساس الطائفة: م ٣ من مواد إصدار ١/٢٠٠٠ وقانون محاكم الأسرة ١٠/٢٠٠٤ ولائحة الأقباط الأرثوذكس ١٩٣٨ المعدلة ٢٠٠٨ — والطائفة اللي بيطبق عليها كل حكم مذكورة صريح.'
+        nonmuslim: 'أحكام غير المسلمين على أساس الطائفة: م ٣ من مواد إصدار ١/٢٠٠٠ وقانون محاكم الأسرة ١٠/٢٠٠٤ ولائحة الأقباط الأرثوذكس ١٩٣٨ المعدلة ٢٠٠٨ — والطائفة اللي بيطبق عليها كل حكم مذكورة صريح.',
+        cheque: 'الشيك بالتفصيل: ماهيته وأطرافه، بياناته وأثر نقصها، أنواعه وتداوله، مقابل الوفاء والوفاء، التقديم والاحتجاج والبيان البديل، المعارضة والضياع، الحماية الجنائية والصلح، التقادم والتحصيل القضائي — وكل قاعدة بمادتها من قانون التجارة، مع اللي الدراسة ما غطتهوش: الشيك الإلكتروني، وشيك الضمان، وخصم الشيكات وتحصيلها، والشيك الحكومي.'
     };
-    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, personal: { open: {}, how: '' }, labor: { open: {}, how: '' }, admin: { open: {}, how: '' }, rental: { open: {}, how: '' }, taxes: { open: {}, how: '' }, nonmuslim: { open: {}, how: '' } };
+    const BRANCH_STATE = { civil: { open: {}, how: '' }, commercial: { open: {}, how: '' }, cheque: { open: {}, how: '' }, personal: { open: {}, how: '' }, labor: { open: {}, how: '' }, admin: { open: {}, how: '' }, rental: { open: {}, how: '' }, taxes: { open: {}, how: '' }, nonmuslim: { open: {}, how: '' } };
 
     function branchHowHtml(branch, key, howKey) {
         const st = BRANCH_STATE[branch];
@@ -4125,6 +4132,9 @@ function createApp(root, options) {
         let html = '<div class="law-form">';
         html += '<p class="law-form-lead">' + esc(it.short || '') + '</p>';
         html += formationNote(it.warn);
+        if (it.link && it.link.view) {
+            html += '<div class="law-form-sec"><button type="button" class="law-btn law-btn--primary" data-act="tab" data-view="' + esc(it.link.view) + '">' + esc(it.link.label || 'افتح القسم') + '</button></div>';
+        }
         if ((it.docs || []).length) {
             html += '<div class="law-form-sec"><h3 class="law-form-h">الأوراق المطلوبة</h3><ul class="law-form-list">'
                 + it.docs.map((d, i) => {
@@ -4159,9 +4169,13 @@ function createApp(root, options) {
         const s = (it.steps || []).length;
         const m = (it.deadlines || []).length;
         const parts = [];
-        if (d) { parts.push(formationDigits(d) + (d >= 3 && d <= 10 ? ' أوراق' : ' ورقة')); }
-        if (s) { parts.push(formationDigits(s) + (s >= 3 && s <= 10 ? ' خطوات' : ' خطوة')); }
-        if (m) { parts.push(formationDigits(m) + (m >= 3 && m <= 10 ? ' مواعيد' : ' ميعاد')); }
+        if (it.link) {
+            parts.push('التفاصيل في «' + (it.link.title || 'تبويب الشيك') + '»');
+        } else {
+            if (d) { parts.push(formationDigits(d) + (d >= 3 && d <= 10 ? ' أوراق' : ' ورقة')); }
+            if (s) { parts.push(formationDigits(s) + (s >= 3 && s <= 10 ? ' خطوات' : ' خطوة')); }
+            if (m) { parts.push(formationDigits(m) + (m >= 3 && m <= 10 ? ' مواعيد' : ' ميعاد')); }
+        }
         return '<div class="law-group">'
             + '<button type="button" class="law-group-head" data-act="branch-toggle" data-branch="' + esc(branch) + '" data-id="' + esc(it.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">'
             + '<span class="law-group-name">' + esc(it.name) + '</span>'
@@ -4223,6 +4237,10 @@ function createApp(root, options) {
 
     function viewCommercial() {
         return branchView('commercial');
+    }
+
+    function viewCheque() {
+        return branchView('cheque');
     }
 
     function viewPersonal() {
@@ -4531,7 +4549,10 @@ function createApp(root, options) {
                 + '<div class="law-form-intro">' + esc('صحيفة الدعوى وأمر الأداء والأوامر على العرائض والاستئناف والالتماس والنقض والإشكال والحجز والتنفيذ على العقار والتحكيم، كلها في تبويب «المدني» بأوراقها وخطواتها والمواعيد بمادتها.') + '</div></div>';
             html += '<div class="law-panel"><div class="law-panel-head"><h2>التجاري بالتفصيل</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="commercial">افتح القسم</button></div>'
-                + '<div class="law-form-intro">' + esc('الشيك بدون رصيد والمطالبة بقيمته، والكمبيالة والسند لأمر، وإعادة الهيكلة والصلح الواقي والإفلاس، والوكالة التجارية، والسجل التجاري، والطعن في الأحكام الاقتصادية، كلها في تبويب «التجاري».') + '</div></div>';
+                + '<div class="law-form-intro">' + esc('الكمبيالة والسند لأمر، وإعادة الهيكلة والصلح الواقي والإفلاس، والوكالة التجارية، والسجل التجاري، والطعن في الأحكام الاقتصادية، كلها في تبويب «التجاري». أما الشيك فله تبويب مستقل «الشيك» بأوراقه وخطواته ومواعيده ومادتها.') + '</div></div>';
+            html += '<div class="law-panel"><div class="law-panel-head"><h2>الشيك بالتفصيل</h2>'
+                + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="cheque">افتح القسم</button></div>'
+                + '<div class="law-form-intro">' + esc('ماهية الشيك وأطرافه، وبياناته، وأنواعه وتداوله، ومقابل الوفاء والوفاء، والتقديم والاحتجاج والبيان البديل، والمعارضة والضياع، والحماية الجنائية والصلح، والتقادم والتحصيل القضائي — كلها في تبويب «الشيك» بمادتها.') + '</div></div>';
             html += '<div class="law-panel"><div class="law-panel-head"><h2>الأحوال الشخصية بالتفصيل</h2>'
                 + '<button type="button" class="law-btn law-btn--quiet law-btn--sm" data-act="tab" data-view="personal">افتح القسم</button></div>'
                 + '<div class="law-form-intro">' + esc('النفقة والتطليق للضرر والخلع والحضانة والرؤية والمهر والحبس لامتناع النفقة والإشهاد بالوفاة والوراثة، كلها في تبويب «الأحوال الشخصية» بأوراقها وخطواتها والمواعيد بمادتها.') + '</div></div>';
