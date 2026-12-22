@@ -973,6 +973,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/rental.js"></script>
 <script src="./data/taxes.js"></script>
 <script src="./data/nonmuslim.js"></script>
+<script src="./data/periods.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
@@ -997,6 +998,8 @@ const RENTAL = window.RENTAL_DATA || {};
 const TAXES = window.TAXES_DATA || {};
 
 const NONMUSLIM = window.NONMUSLIM_DATA || {};
+
+const PERIODS = window.PERIODS_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2094,6 +2097,7 @@ function createApp(root, options) {
         ['rental', 'الإيجارات', 'procedures'],
         ['taxes', 'الضرائب', 'procedures'],
         ['nonmuslim', 'غير المسلمين', 'procedures'],
+        ['periods', 'المواعيد والمدد', 'procedures'],
         ['feesguide', 'الأتعاب الاسترشادية ٢٠٢٧', 'feesguide'],
         ['library', 'مصادر البحث والكتب', 'library'],
         ['review', 'المراجعة', 'team'],
@@ -2109,7 +2113,7 @@ function createApp(root, options) {
         { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
         { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
         { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
-        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim'] },
+        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'periods'] },
         { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
         { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
     ];
@@ -2620,6 +2624,7 @@ function createApp(root, options) {
         if (view === 'rental') return viewRental();
         if (view === 'taxes') return viewTaxes();
         if (view === 'nonmuslim') return viewNonmuslim();
+        if (view === 'periods') return viewPeriods();
         if (view === 'home') return viewHome();
         if (view === 'backup') return viewBackup();
         return viewDash();
@@ -4242,6 +4247,62 @@ function createApp(root, options) {
 
     function viewNonmuslim() {
         return branchView('nonmuslim');
+    }
+
+    /* ---- المواعيد والمدد: كل ميعاد بمدته وبدايته ومادته، ومفروز على الفرع ---- */
+    let periodQuery = '';
+    let periodBranch = '';
+
+    function periodBranches() { return (PERIODS.branches || []); }
+    function periodRows() { return (PERIODS.rows || []); }
+    function periodBranchOf(key) {
+        return periodBranches().filter((x) => x.key === key)[0] || {};
+    }
+    function periodStatus(st) {
+        if (st === 'corrected') { return badge('اتصحح', 'law-badge--near'); }
+        if (st === 'confirm') { return badge('محتاج تأكيد', 'law-badge--soon'); }
+        return badge('مطابق للنص', 'law-badge--done');
+    }
+    function periodHit(r, q) {
+        if (!q) { return true; }
+        const hay = [r.title, r.period, r.start, r.article, r.note, (periodBranchOf(r.branch).label || '')].join(' ');
+        return arHit(hay, q);
+    }
+    function periodRow(r) {
+        const b = periodBranchOf(r.branch);
+        return '<div class="law-row"><div class="law-row-main">'
+            + '<div class="law-name">' + esc(r.title) + '</div>'
+            + '<div class="law-meta"><strong>المدة:</strong> ' + esc(r.period) + '</div>'
+            + '<div class="law-meta"><strong>بتبدأ من:</strong> ' + esc(r.start) + '</div>'
+            + (r.note ? '<div class="law-meta">' + esc(r.note) + '</div>' : '')
+            + '<div class="law-meta law-meta--inline"><span class="law-dl-ref">' + esc(r.article) + '</span>' + periodStatus(r.status) + '</div>'
+            + '</div><div class="law-row-side" style="flex:0 0 auto"><span style="display:inline-flex">'
+            + btn('افتح ' + (b.label || 'الفرع'), 'tab', { view: b.view || '' }, 'law-btn--quiet law-btn--sm')
+            + '</span></div></div>';
+    }
+    function periodList() {
+        const q = String(periodQuery || '').trim();
+        const list = periodRows().filter((r) => (!periodBranch || r.branch === periodBranch) && periodHit(r, q));
+        if (!list.length) { return '<div class="law-empty">مفيش ميعاد بالكلمة دي. جرّب «استئناف الجنحة» أو «سقوط العقوبة» أو «تقادم».</div>'; }
+        return '<div class="law-meta" style="margin:2px 0 8px">' + formationDigits(list.length) + ' من ' + formationDigits(periodRows().length) + ' ميعاد</div>'
+            + list.map(periodRow).join('');
+    }
+    function periodBar() {
+        return '<div class="law-meta">الفرع</div><div class="law-actions" style="margin:4px 0 10px">'
+            + btn('الكل', 'period-branch', { id: '' }, 'law-btn--sm ' + (periodBranch ? 'law-btn--quiet' : 'law-btn--primary'))
+            + periodBranches().map((b) => btn(b.label, 'period-branch', { id: b.key }, 'law-btn--sm ' + (periodBranch === b.key ? 'law-btn--primary' : 'law-btn--quiet'))).join('')
+            + '</div>';
+    }
+    function viewPeriods() {
+        const rows = periodRows();
+        let html = '<div class="law-head"><h2>المواعيد والمدد</h2><span class="law-head-note">' + formationDigits(rows.length) + ' ميعاد</span></div>';
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>دوّر على ميعاد</h2></div><div class="law-form">'
+            + '<label class="law-field"><input class="law-input" data-period-search="1" type="search" value="' + esc(periodQuery) + '" placeholder="مثال: استئناف الجنحة، سقوط العقوبة، تقادم" /></label>'
+            + periodBar()
+            + '<div class="law-form-intro">كل ميعاد جنبه مدته وبدايته والمادة اللي بتحكمه، وزرار الفرع بيفتح التبويب اللي فيه التفاصيل كاملة. الصفوف اللي عليها «اتصحح» كانت في البطاقة غلط أو ناقصة واتعدلت على نص المادة.</div>'
+            + '</div></div>';
+        html += '<div class="law-panel" id="law-period-list">' + periodList() + '</div>';
+        return html;
     }
 
     function procList() {
@@ -9640,6 +9701,8 @@ function createApp(root, options) {
         } else if (act === 'branch-how') {
             const st = BRANCH_STATE[data.branch];
             if (st) { st.how = (st.how === data.id) ? '' : data.id; render(); }
+        } else if (act === 'period-branch') {
+            periodBranch = String(data.id || ''); render();
         } else if (act === 'fee-group') {
             feeOpen[data.id] = !feeOpen[data.id]; render();
         } else if (act === 'fee-bulk-quick') {
@@ -10188,6 +10251,12 @@ function createApp(root, options) {
             procQuery = t.value;
             const box = root.querySelector('#law-proc-list');
             if (box) box.innerHTML = procList();
+            return;
+        }
+        if (t.dataset.periodSearch) {
+            periodQuery = t.value;
+            const box = root.querySelector('#law-period-list');
+            if (box) { box.innerHTML = periodList(); }
             return;
         }
         if (t.dataset.liveList) {
