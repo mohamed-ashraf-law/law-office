@@ -1,7 +1,7 @@
 /* Law office app — service worker.
    Caches only the app shell (html, manifest, icons) so the app opens offline.
    Never caches API calls, signed document links or anything from another origin. */
-var CACHE = 'law-shell-v44';
+var CACHE = 'law-shell-v45';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './3-icon-192.png', './4-icon-512.png', './5-icon-maskable-512.png', './data/filing.js', './data/templates.js', './data/fees.js', './data/formation.js', './data/criminal.js', './data/civil.js', './data/commercial.js', './data/cheque.js', './data/personal.js', './data/labor.js', './data/admin.js', './data/rental.js', './data/taxes.js', './data/nonmuslim.js', './data/periods.js'];
 
 self.addEventListener('install', function (e) {
