@@ -975,6 +975,7 @@ body.law-signed #law-hosted-bar{display:flex}
 <script src="./data/taxes.js"></script>
 <script src="./data/nonmuslim.js"></script>
 <script src="./data/periods.js"></script>
+<script src="./data/courtguide.js"></script>
 <script>
 const FILING_DATA = window.FILING_DATA || {};
 
@@ -1003,6 +1004,8 @@ const TAXES = window.TAXES_DATA || {};
 const NONMUSLIM = window.NONMUSLIM_DATA || {};
 
 const PERIODS = window.PERIODS_DATA || {};
+
+const COURTGUIDE = window.COURTGUIDE_DATA || {};
 
 /* item 14: the filing dataset describes itself with English field names (source_ids, unverified,
    duration). Those words are data keys, not something the office should read on screen. */
@@ -2099,6 +2102,7 @@ function createApp(root, options) {
         ['companies', 'الشركات التجارية', 'procedures'],
         ['criminal', 'الإجراءات الجنائية', 'procedures'],
         ['civil', 'المدني', 'procedures'],
+        ['courtguide', 'دليل المرافعات', 'procedures'],
         ['commercial', 'التجاري', 'procedures'],
         ['cheque', 'الشيك', 'procedures'],
         ['personal', 'الأحوال الشخصية', 'procedures'],
@@ -2123,7 +2127,7 @@ function createApp(root, options) {
         { key: 'work', title: 'القضايا والموكلين', items: ['cases', 'clients', 'sessions'] },
         { key: 'money', title: 'الفلوس والحسابات', items: ['fees', 'accounts', 'cash', 'installments', 'invoices'] },
         { key: 'office', title: 'المكتب والمستندات', items: ['tasks', 'docs', 'templates', 'assist'] },
-        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'commercial', 'cheque', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'periods'] },
+        { key: 'law', title: 'القوانين والإجراءات', items: ['procedures', 'companies', 'criminal', 'civil', 'courtguide', 'commercial', 'cheque', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'periods'] },
         { key: 'research', title: 'تقارير وبحث', items: ['reports', 'charts', 'search', 'feesguide', 'library'] },
         { key: 'admin', title: 'الإدارة', items: ['log', 'alerts', 'review', 'perf', 'team', 'office', 'backup'] },
     ];
@@ -2627,6 +2631,7 @@ function createApp(root, options) {
         if (view === 'companies') return viewCompanies();
         if (view === 'criminal') return viewCriminal();
         if (view === 'civil') return viewCivil();
+        if (view === 'courtguide') return viewCourtGuide();
         if (view === 'commercial') return viewCommercial();
         if (view === 'cheque') return viewCheque();
         if (view === 'personal') return viewPersonal();
@@ -2864,7 +2869,7 @@ function createApp(root, options) {
     }
 
 
-    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'commercial', 'cheque', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
+    const TILE_ORDER = ['cases', 'clients', 'sessions', 'fees', 'invoices', 'tasks', 'docs', 'templates', 'assist', 'library', 'procedures', 'companies', 'criminal', 'civil', 'courtguide', 'commercial', 'cheque', 'personal', 'labor', 'admin', 'rental', 'taxes', 'nonmuslim', 'feesguide', 'reports', 'log', 'charts', 'search', 'backup', 'team'];
     const TILE_ICONS = {
         cases: 'M3 8h18v11a1 1 0 01-1 1H4a1 1 0 01-1-1zM8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18',
         clients: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M16 11a2.5 2.5 0 100-5M17 20a5 5 0 00-2-4',
@@ -2887,6 +2892,7 @@ function createApp(root, options) {
         companies: 'M4 20h16M6 20V9h12v11M9 9V5h6v4M10 13h4M10 17h4',
         criminal: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4',
         civil: 'M12 4v16M5 8h14M7 8l-3 6h6zM17 8l-3 6h6zM8 20h8',
+        courtguide: 'M3 20h18M4 20V9l8-5 8 5v11M9 20v-6h6v6M12 4v3',
         commercial: 'M3 7h18v4H3zM5 11v9h14v-9M9 20v-5h6v5M7 4h10l1 3H6z',
         cheque: 'M3 7h18v11H3zM3 11h18M7 15h4M15 15h2',
         personal: 'M12 20s-6-4-6-9a3.5 3.5 0 016-2 3.5 3.5 0 016 2c0 5-6 9-6 9z',
@@ -4238,7 +4244,10 @@ function createApp(root, options) {
     }
 
     function viewCivil() {
-        return branchView('civil');
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>دليل المرافعات</h2></div>'
+            + '<div class="law-form-intro">الخبراء وقلم المحكمة والإعلان وبطلانه وملف القضية — التفاصيل العملية اللي بتتكرر في كل قضية، على نص المواد.</div>'
+            + '<div class="law-form-sec">' + btn('افتح «دليل المرافعات»', 'tab', { view: 'courtguide' }, 'law-btn--primary') + '</div></div>';
+        return html + branchView('civil');
     }
 
     function viewCommercial() {
@@ -4271,6 +4280,120 @@ function createApp(root, options) {
 
     function viewNonmuslim() {
         return branchView('nonmuslim');
+    }
+
+    /* ---- دليل المرافعات: الخبراء، قلم المحكمة، الإعلان وبطلانه، ملف القضية ---- */
+    let courtQuery = '';
+    let courtGroup = '';
+    let courtOpen = { experts: true };
+    const COURT_STATUS = {
+        new: { label: 'اتضاف', cls: 'law-badge--open' },
+        exists: { label: 'موجود', cls: 'law-badge--done' },
+        corrected: { label: 'اتصحح', cls: 'law-badge--near' },
+        confirm: { label: 'محتاج تأكيد', cls: 'law-badge--soon' },
+        practice: { label: 'عمل إداري', cls: 'law-badge--done' }
+    };
+
+    function courtGroups() { return (COURTGUIDE.groups || []); }
+    function courtRowCount() {
+        return courtGroups().reduce((n, g) => n + (g.rows || []).length, 0);
+    }
+    function courtHit(row, g, q) {
+        if (!q) { return true; }
+        return arHit([row.title, row.body, row.ref, row.note, g.name].join(' '), q);
+    }
+    function courtStatusBadge(st) {
+        const s = COURT_STATUS[st] || COURT_STATUS.new;
+        return badge(s.label, s.cls);
+    }
+    function courtRow(row) {
+        return '<div class="law-row"><div class="law-row-main">'
+            + '<div class="law-name">' + formationDigits(row.n) + '. ' + esc(row.title) + '</div>'
+            + '<div class="law-meta">' + esc(row.body) + '</div>'
+            + (row.note ? '<div class="law-meta">' + esc(row.note) + '</div>' : '')
+            + '<div class="law-meta law-meta--inline">'
+            + (row.ref ? '<span class="law-dl-ref">' + esc(row.ref) + '</span>' : '')
+            + courtStatusBadge(row.status)
+            + (row.where ? '<span class="law-nowrap">موجود في «' + esc(row.where.label) + '»</span>' : '')
+            + '</div></div>'
+            + (row.where ? '<div class="law-row-side" style="flex:0 0 auto"><span style="display:inline-flex">'
+                + btn('افتح ' + row.where.label, 'tab', { view: row.where.view || '' }, 'law-btn--quiet law-btn--sm')
+                + '</span></div>' : '')
+            + '</div>';
+    }
+    function courtOpenNow(g) {
+        if (String(courtQuery || '').trim() || courtGroup) { return true; }
+        return !!courtOpen[g.id];
+    }
+    function courtList() {
+        const q = String(courtQuery || '').trim();
+        const groups = courtGroups().filter((g) => !courtGroup || g.id === courtGroup);
+        let total = 0;
+        const html = groups.map((g) => {
+            const rows = (g.rows || []).filter((row) => courtHit(row, g, q));
+            if (!rows.length) { return ''; }
+            total += rows.length;
+            const open = courtOpenNow(g);
+            return '<div class="law-group">'
+                + '<button type="button" class="law-group-head" data-act="courtguide-group" data-id="' + esc(g.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">'
+                + '<span class="law-group-name">' + esc(g.name) + '</span>'
+                + '<span class="law-group-count">' + formationDigits(rows.length) + ' بنود</span>'
+                + '<span class="law-group-arrow' + (open ? ' is-open' : '') + '">‹</span></button>'
+                + (open ? '<div class="law-group-body">'
+                    + (g.basis ? '<div class="law-meta" style="margin:6px 0 2px">' + esc(g.basis) + '</div>' : '')
+                    + rows.map(courtRow).join('') + '</div>' : '')
+                + '</div>';
+        }).join('');
+        if (!html) { return '<div class="law-empty">مفيش بند بالكلمة دي. جرّب «أمانة» أو «بطلان» أو «صور الصحيفة».</div>'; }
+        return '<div class="law-meta" style="margin:2px 0 8px">' + formationDigits(total) + ' بند من ' + formationDigits(courtRowCount()) + '</div>' + html;
+    }
+    function courtBar() {
+        return '<div class="law-meta">المجموعة</div><div class="law-actions" style="margin:4px 0 10px">'
+            + btn('الكل', 'courtguide-group-filter', { id: '' }, 'law-btn--sm ' + (courtGroup ? 'law-btn--quiet' : 'law-btn--primary'))
+            + courtGroups().map((g) => btn(g.name, 'courtguide-group-filter', { id: g.id }, 'law-btn--sm ' + (courtGroup === g.id ? 'law-btn--primary' : 'law-btn--quiet'))).join('')
+            + '</div>';
+    }
+    function courtStanding() {
+        const st = (COURTGUIDE || {}).standing || {};
+        if (!st.body) { return ''; }
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(st.title || '') + '</h2></div>';
+        html += '<div class="law-banner law-banner--ok"><div>' + esc(st.body || '') + '</div></div>';
+        if (st.next_title) {
+            html += '<div class="law-next"><div class="law-lawtag">للمتابعة</div>'
+                + '<h3 class="law-next-h">' + esc(st.next_title) + '</h3>'
+                + '<p class="law-next-p">' + esc(st.next_body || '') + '</p>'
+                + (((st.next_items || []).length)
+                    ? '<ul class="law-form-list">' + st.next_items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>'
+                    : '')
+                + '</div>';
+        }
+        html += formationSources(st.sources);
+        return html + '</div>';
+    }
+    function courtGaps() {
+        const nx = (COURTGUIDE || {}).gaps || {};
+        if (!(nx.items || []).length) { return ''; }
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(nx.title || '') + '</h2></div>';
+        html += '<div class="law-form-intro">' + esc(nx.intro || '') + '</div>';
+        html += '<ul class="law-form-list">'
+            + nx.items.map((x) => '<li>' + esc((x && x.t) || '')
+                + ((x && x.ref) ? '<span class="law-dl-ref">' + esc(x.ref) + '</span>' : '') + '</li>').join('')
+            + '</ul>';
+        html += formationSources(nx.sources);
+        return html + '</div>';
+    }
+    function viewCourtGuide() {
+        let html = '<div class="law-head"><h2>دليل المرافعات</h2>'
+            + '<span class="law-head-note">' + formationDigits(courtRowCount()) + ' بند</span></div>';
+        html += courtStanding();
+        html += '<div class="law-panel"><div class="law-panel-head"><h2>دوّر على بند</h2></div><div class="law-form">'
+            + '<label class="law-field"><input class="law-input" data-courtguide-search="1" type="search" value="' + esc(courtQuery) + '" placeholder="مثال: أمانة، رد الخبير، بطلان الإعلان، صور الصحيفة" /></label>'
+            + courtBar()
+            + '<div class="law-form-intro">كل بند جنبه مادته وحالته: «موجود» يعني البرنامج كان بيقوله في تبويب المدني وبنشاور عليه بدل التكرار، «اتضاف» جديد، «اتصحح» يعني البطاقة كانت غلط واتكتب النص الصح، «عمل إداري» يعني مفيش له مادة في القانون.</div>'
+            + '</div></div>';
+        html += '<div class="law-panel" id="law-courtguide-list">' + courtList() + '</div>';
+        html += courtGaps();
+        return html;
     }
 
     /* ---- المواعيد والمدد: كل ميعاد بمدته وبدايته ومادته، ومفروز على الفرع ---- */
@@ -9742,6 +9865,10 @@ function createApp(root, options) {
             if (st) { st.how = (st.how === data.id) ? '' : data.id; render(); }
         } else if (act === 'period-branch') {
             periodBranch = String(data.id || ''); render();
+        } else if (act === 'courtguide-group') {
+            courtOpen[data.id] = !courtOpen[data.id]; render();
+        } else if (act === 'courtguide-group-filter') {
+            courtGroup = String(data.id || ''); render();
         } else if (act === 'fee-group') {
             feeOpen[data.id] = !feeOpen[data.id]; render();
         } else if (act === 'fee-bulk-quick') {
@@ -10296,6 +10423,12 @@ function createApp(root, options) {
             periodQuery = t.value;
             const box = root.querySelector('#law-period-list');
             if (box) { box.innerHTML = periodList(); }
+            return;
+        }
+        if (t.dataset.courtguideSearch) {
+            courtQuery = t.value;
+            const box = root.querySelector('#law-courtguide-list');
+            if (box) { box.innerHTML = courtList(); }
             return;
         }
         if (t.dataset.liveList) {
