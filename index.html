@@ -5212,7 +5212,7 @@ function createApp(root, options) {
     }
 
     function viewCases() {
-        let html = '<div class="law-head"><h2>القضايا</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>القضايا</h2><span class="law-head-note law-head-acts">'
             + (isAdminUser() ? btn('تصدير CSV', 'csv', { id: 'cases' }, 'law-btn--quiet law-btn--sm') : '')
             + btn('ضيف قضية', 'new', { kind: 'case' }, 'law-btn--primary law-btn--sm') + '</span></div>';
         if (form && form.kind === 'case') html += caseForm();
@@ -5234,7 +5234,7 @@ function createApp(root, options) {
         html += '</div>';
 
         const dls = (db.deadlines || []).slice().sort((x, y) => String(deadlineSortKey(x)).localeCompare(String(deadlineSortKey(y))));
-        html += '<div class="law-section" style="margin-top:18px"><div class="law-head"><h2>مواعيد الطعن والاستئناف</h2><span class="law-head-note">'
+        html += '<div class="law-section" style="margin-top:18px"><div class="law-head"><h2>مواعيد الطعن والاستئناف</h2><span class="law-head-note law-head-acts">'
             + btn('ضيف ميعاد', 'new', { kind: 'deadline' }, 'law-btn--sm') + '</span></div>';
         html += '<div class="law-meta">التاريخ النهائي المؤكد هو الأساس الوحيد للتنبيه والعدّاد. الحساب من تاريخ الحكم + عدد الأيام تقديري بس ومش بيعمل تنبيه. المكتب مسؤول عن التاريخ النهائي، والبرنامج مش بيحدد مدة قانونية ولا بيعدّل التاريخ بسبب العُطَل الرسمية.</div>';
         html += dls.length ? dls.map(deadlineRow).join('') : '<div class="law-empty">مفيش مواعيد مسجلة.</div>';
@@ -5820,7 +5820,7 @@ function createApp(root, options) {
         const c = caseById(linkCase);
         const out = linksOf(c);
         const rev = reverseLinksFor(linkCase);
-        let html = '<div class="law-head"><h2>روابط القضية</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>روابط القضية</h2><span class="law-head-note law-head-acts">'
             + btn('رجوع للقضايا', 'tab', { view: 'cases' }, 'law-btn--quiet law-btn--sm') + '</span></div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(c ? caseLabel(c) : 'قضية') + '</h2>'
             + '<span class="law-head-note">' + (out.length + rev.length) + '</span></div>';
@@ -5941,7 +5941,7 @@ function createApp(root, options) {
 
     function viewExec() {
         const c = caseById(execCase);
-        let html = '<div class="law-head"><h2>سجل التنفيذ</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>سجل التنفيذ</h2><span class="law-head-note law-head-acts">'
             + btn('رجوع للقضايا', 'tab', { view: 'cases' }, 'law-btn--quiet law-btn--sm') + '</span></div>';
         if (!c) { return html + '<div class="law-empty">القضية مش موجودة.</div>'; }
         const e = execOf(c);
@@ -5988,7 +5988,7 @@ function createApp(root, options) {
     function viewParties() {
         const c = caseById(partyCase);
         const list = partiesOf(c);
-        let html = '<div class="law-head"><h2>أطراف القضية</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>أطراف القضية</h2><span class="law-head-note law-head-acts">'
             + btn('رجوع للقضايا', 'tab', { view: 'cases' }, 'law-btn--quiet law-btn--sm') + '</span></div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(c ? caseLabel(c) : 'قضية') + '</h2>'
             + '<span class="law-head-note">' + list.length + '</span></div>';
@@ -6112,7 +6112,7 @@ function createApp(root, options) {
         const c = caseById(timelineCase);
         const all = timelineEvents(c);
         const list = timelineFilter ? all.filter((e) => e.kind === timelineFilter) : all;
-        let html = '<div class="law-head"><h2>سجل القضية</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>سجل القضية</h2><span class="law-head-note law-head-acts">'
             + btn('رجوع للقضايا', 'tab', { view: 'cases' }, 'law-btn--quiet law-btn--sm') + '</span></div>';
         html += '<div class="law-panel"><div class="law-panel-head"><h2>' + esc(c ? caseLabel(c) : 'قضية') + '</h2>'
             + '<span class="law-head-note">' + list.length + ' حركة</span></div>';
@@ -6252,7 +6252,7 @@ function createApp(root, options) {
     function viewPostponed() {
         if (!can('sessions')) { return '<div class="law-empty">مش مسموح لك تشوف الجلسات.</div>'; }
         const rows = postponedRows();
-        let html = '<div class="law-head"><h2>التأجيلات</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>التأجيلات</h2><span class="law-head-note law-head-acts">'
             + btn('رجوع للجلسات', 'tab', { view: 'sessions' }, 'law-btn--quiet law-btn--sm') + '</span></div>';
         html += '<div class="law-hint">كل جلسة اتأجلت: الميعاد القديم والجديد وسبب التأجيل. للعرض بس — التأجيل والتعديل من شاشة الجلسات.</div>';
         if (!rows.length) { return html + '<div class="law-empty">مفيش تأجيلات مسجلة.</div>'; }
@@ -6270,7 +6270,7 @@ function createApp(root, options) {
 
     function viewSessions() {
         const postponedCount = db.sessions.filter((s) => s && s.status === 'postponed').length;
-        let html = '<div class="law-head"><h2>الجلسات والمواعيد</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>الجلسات والمواعيد</h2><span class="law-head-note law-head-acts">'
             + btn('كل التأجيلات (' + postponedCount + ')', 'open-postponed', {}, 'law-btn--quiet law-btn--sm')
             + btn('صدّر كل الجلسات', 'ics-all', {}, 'law-btn--quiet law-btn--sm')
             + btn('ضيف جلسة', 'new', { kind: 'session' }, 'law-btn--primary law-btn--sm') + '</span></div>';
@@ -6572,7 +6572,7 @@ function createApp(root, options) {
 
     function viewFees() {
         const t = totals();
-        let html = '<div class="law-head"><h2>الأتعاب والمدفوعات</h2><span class="law-head-note">'
+        let html = '<div class="law-head"><h2>الأتعاب والمدفوعات</h2><span class="law-head-note law-head-acts">'
             + btn('سجّل دفعة', 'new', { kind: 'payment' }, 'law-btn--primary law-btn--sm')
             + btn('سجّل مصروف', 'new', { kind: 'expense' }, 'law-btn--sm')
             + (isAdminUser() ? btn('تصدير المدفوعات', 'csv', { id: 'payments' }, 'law-btn--quiet law-btn--sm') : '')
@@ -11975,6 +11975,17 @@ textarea.law-input{height:auto; padding:8px 10px}
 input,select,textarea{font-size:16px}
 @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
 
+
+/* ===== polish 2026-12-23: header actions, screen header gutter, wide list rows ===== */
+/* header action buttons: wrap under the title on phones instead of running off-screen */
+.law-head-acts{display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; min-width:0}
+@media (max-width:640px){ .law-head-acts{flex:1 1 100%; justify-content:flex-start} }
+/* screen titles and their buttons sit on the same 12px gutter as the cards */
+.law-body > .law-head{padding-inline:12px}
+/* long header notes wrap instead of spilling past the screen edge */
+.law-head-note{min-width:0; overflow-wrap:anywhere}
+/* wide screens: the action grid next to a row keeps its own width so the row text stays readable */
+@media (min-width:700px){ .law-row-side.law-act-grid{width:auto} }
 </style>
 <script id="law-skin-js">
 (function () {
