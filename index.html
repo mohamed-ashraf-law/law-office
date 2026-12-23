@@ -1102,6 +1102,11 @@ function dmyToISO(v) {
     return y + '-' + pad2(mo) + '-' + pad2(d);
 }
 
+function isoOrEmpty(v) {
+    const iso = dmyToISO(v);
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? iso : '';
+}
+
 const DATE_KEYS = ['date', 'openedAt', 'dueAt', 'issuedAt', 'from', 'to', 'judgmentDate', 'finalDate', 'startDate', 'nextDate', 'poaDate'];
 
 function fmtDate(isoStr) {
@@ -1431,6 +1436,7 @@ function createApp(root, options) {
     let docTarget = '';
     let docClientPreset = '';
     let search = { clientDebt: '', cases: '', clients: '', archive: '', caseLawyer: '', sessionLawyer: '', caseStage: '' };
+    let caseFiltersOpen = false;
     let flash = '';
     let flashTimer = null;
     let persistOk = opts.canPersist !== false;
@@ -2840,7 +2846,7 @@ function createApp(root, options) {
         let max = 1;
         rows.forEach((r) => { max = Math.max(max, r.value); });
         return '<div class="law-hbars">' + rows.map((r) => '<div class="law-hbar">'
-            + '<div class="law-hbar-label">' + esc(r.label) + '</div>'
+            + '<div class="law-hbar-label" title="' + esc(r.label) + '">' + esc(r.label) + '</div>'
             + '<div class="law-hbar-track"><div class="law-hbar-fill" style="width:' + Math.max(3, Math.round((r.value / max) * 100)) + '%"></div></div>'
             + '<div class="law-hbar-val">' + esc(r.note) + '</div>'
             + '</div>').join('') + '</div>';
@@ -5219,9 +5225,15 @@ function createApp(root, options) {
         if (form && form.kind === 'deadline') html += deadlineForm();
         if (form && form.kind === 'secret') html += secretForm();
         html += '<label class="law-field"><input class="law-input" id="law-case-search" data-live-list="cases" type="search" value="' + esc(search.cases) + '" placeholder="دوّر برقم القضية أو اسم الموكل أو المحكمة" /></label>';
-        if (lawyerList().length) html += lawyerChips('case');
-        html += branchChips();
-        html += caseFilterBar();
+        const caseFilterCount = ['caseLawyer', 'caseType', 'caseStatus', 'caseCourt', 'caseStage', 'branch'].filter((k) => !!String(search[k] || '')).length;
+        html += '<div class="law-filter-toggle">'
+            + btn('فلتر' + (caseFilterCount ? ' (' + caseFilterCount + ')' : ''), 'case-filters', {}, 'law-btn--sm ' + (caseFilterCount ? 'law-btn--primary' : 'law-btn--quiet'))
+            + (caseFilterCount ? btn('مسح الفلاتر', 'case-filters-clear', {}, 'law-btn--quiet law-btn--sm') : '')
+            + '</div>';
+        html += '<div class="law-filter-panel' + (caseFiltersOpen ? ' is-open' : '') + '">'
+            + (lawyerList().length ? lawyerChips('case') : '')
+            + branchChips() + caseFilterBar()
+            + '</div>';
         html += '<div id="law-cases-list" style="margin-top:12px">' + caseList() + '</div>';
 
         const arcCount = archivedCases().length;
@@ -5297,7 +5309,7 @@ function createApp(root, options) {
         html += '<div class="law-hint">لو مفيش مزود، المدير بياخد الكود ويبعته للموكل بنفسه على واتساب. المفتاح بيتخزن على السيرفر بس ومش بيرجع للصفحة.</div>';
         html += '<div class="law-grid">'
             + '<label class="law-field"><span>المزود</span><select class="law-input" id="prov-name"><option value=""' + (!st.provider ? ' selected' : '') + '>بدون (يدوي)</option><option value="twilio"' + (st.provider === 'twilio' ? ' selected' : '') + '>Twilio</option><option value="cequens"' + (st.provider === 'cequens' ? ' selected' : '') + '>CEQUENS</option></select></label>'
-            + '<label class="law-field"><span>API key' + (st.has_key ? ' (محفوظ)' : '') + '</span><input class="law-input" id="prov-key" type="password" autocomplete="off" dir="ltr" placeholder="' + (st.has_key ? 'سيبه فاضي عشان يفضل زي ما هو' : 'ACxxx:token أو مفتاح CEQUENS') + '" /></label>'
+            + '<label class="law-field"><span>مفتاح المزود' + (st.has_key ? ' (محفوظ)' : '') + '</span><input class="law-input" id="prov-key" type="password" autocomplete="off" dir="ltr" placeholder="' + (st.has_key ? 'سيبه فاضي عشان يفضل زي ما هو' : 'ACxxx:token أو مفتاح CEQUENS') + '" /></label>'
             + '<label class="law-field"><span>اسم المرسل / الرقم</span><input class="law-input" id="prov-sender" dir="ltr" value="' + esc(st.sender_id || '') + '" /></label>'
             + '<label class="law-field"><span>مفعّل</span><select class="law-input" id="prov-on"><option value="0"' + (!st.enabled ? ' selected' : '') + '>لأ</option><option value="1"' + (st.enabled ? ' selected' : '') + '>أيوه</option></select></label>'
             + '</div><div class="law-actions">' + btn('احفظ إعدادات الإرسال', 'provider-save', {}, 'law-btn--primary law-btn--sm') + '</div></div>';
@@ -6680,7 +6692,7 @@ function createApp(root, options) {
             + '<div class="law-actions" style="margin:8px 0">'
             + '<label class="law-btn law-btn--primary law-btn--sm" style="cursor:pointer"><input type="file" id="law-ocr-file" accept="image/*" style="display:none" />اختار صورة</label>'
             + '</div>'
-            + '<div class="law-meta law-ocr-credits">المحرك: Tesseract.js 5.1.1 و tesseract.js-core 5.1.1 (رخصة Apache-2.0). موديل اللغة العربية: tessdata_fast 4.0.0 من مشروع Tesseract (رخصة Apache-2.0). الملفات مضمّنة في الأبلكيشن ومتحقَّق من بصمتها قبل الاستخدام، ومفيش أي تحميل من الإنترنت وقت القراءة.</div>';
+            + '<details class="law-ocr-more"><summary>تفاصيل المحرك والترخيص</summary><div class="law-meta law-ocr-credits">المحرك: Tesseract.js 5.1.1 و tesseract.js-core 5.1.1 (رخصة Apache-2.0). موديل اللغة العربية: tessdata_fast 4.0.0 من مشروع Tesseract (رخصة Apache-2.0). الملفات مضمّنة في الأبلكيشن ومتحقَّق من بصمتها قبل الاستخدام، ومفيش أي تحميل من الإنترنت وقت القراءة.</div></details>';
         if (ocrStatus) { html += '<div class="law-meta">' + esc(ocrStatus) + '</div>'; }
         if (ocrText) {
             html += '<textarea id="law-ocr-out" class="law-input law-out" rows="10">' + esc(ocrText) + '</textarea>'
@@ -6870,7 +6882,7 @@ function createApp(root, options) {
                     }))),
                     hint: 'لو الملف ده نسخة معدّلة من مستند مرفوع قبل كده، اختاره هنا: النسخة القديمة تفضل محفوظة والتاريخ بيسجل مين رفع إيه وامتى.',
                 }) : '')
-                + '<label class="law-field law-field--wide"><span>الملف</span><input class="law-input" id="law-doc-file" type="file" accept="image/*,application/pdf" /></label>'
+                + '<label class="law-field law-field--wide"><span>الملف</span><span class="law-file-pick"><input id="law-doc-file" type="file" accept="image/*,application/pdf" /><span class="law-file-btn">اختار ملف</span><span class="law-file-name">مفيش ملف مختار</span></span></label>'
                 + '</div><div class="law-meta">الأدمن بس اللي بيحذف مستند.</div></div>';
         } else {
             html += '<div class="law-meta">رفع الملفات بيشتغل من نسخة اللينك.</div>';
@@ -7870,8 +7882,8 @@ function createApp(root, options) {
         if (a > b) { const x = a; a = b; b = x; }
         const all = rangeStats(a, b);
         let html = '<div class="law-head" style="margin-top:18px"><h2>تقرير بفترة تختارها</h2><span class="law-head-note">' + esc(dmy(a)) + ' إلى ' + esc(dmy(b)) + '</span></div>';
-        html += '<div class="law-grid"><label class="law-field"><span class="law-label">من</span><input class="law-input" id="law-rng-from" type="date" value="' + esc(a) + '" /></label>'
-            + '<label class="law-field"><span class="law-label">إلى</span><input class="law-input" id="law-rng-to" type="date" value="' + esc(b) + '" /></label></div>';
+        html += '<div class="law-grid"><label class="law-field"><span class="law-label">من</span><input class="law-input" id="law-rng-from" inputmode="numeric" dir="ltr" style="text-align:left" placeholder="يوم/شهر/سنة" value="' + esc(dmy(a)) + '" /></label>'
+            + '<label class="law-field"><span class="law-label">إلى</span><input class="law-input" id="law-rng-to" inputmode="numeric" dir="ltr" style="text-align:left" placeholder="يوم/شهر/سنة" value="' + esc(dmy(b)) + '" /></label></div>';
         html += '<div class="law-actions">' + btn('اعرض الفترة', 'report-range', {}, 'law-btn--primary law-btn--sm')
             + btn('الشهر ده', 'report-range-preset', { id: 'month' }, 'law-btn--quiet law-btn--sm')
             + btn('آخر 30 يوم', 'report-range-preset', { id: '30' }, 'law-btn--quiet law-btn--sm')
@@ -8633,8 +8645,8 @@ function createApp(root, options) {
             + '<option value="">كل الأنواع</option>'
             + kinds.map((k) => '<option value="' + esc(k) + '"' + (logKindFilter === k ? ' selected' : '') + '>' + esc(LOG_KINDS[k] || k) + '</option>').join('')
             + '</select></label>';
-        html += '<label class="law-field"><span class="law-label">من تاريخ</span><input class="law-input" id="law-log-from" type="date" value="' + esc(logFrom) + '" /></label>';
-        html += '<label class="law-field"><span class="law-label">إلى تاريخ</span><input class="law-input" id="law-log-to" type="date" value="' + esc(logTo) + '" /></label>';
+        html += '<label class="law-field"><span class="law-label">من تاريخ</span><input class="law-input" id="law-log-from" inputmode="numeric" dir="ltr" style="text-align:left" placeholder="يوم/شهر/سنة" value="' + esc(dmy(logFrom)) + '" /></label>';
+        html += '<label class="law-field"><span class="law-label">إلى تاريخ</span><input class="law-input" id="law-log-to" inputmode="numeric" dir="ltr" style="text-align:left" placeholder="يوم/شهر/سنة" value="' + esc(dmy(logTo)) + '" /></label>';
         html += '</div>';
         if (logWhoFilter || logKindFilter || logFrom || logTo) {
             html += '<div class="law-actions">' + btn('مسح الفلاتر', 'log-clear', {}, 'law-btn--quiet law-btn--sm') + '</div>';
@@ -8858,7 +8870,7 @@ function createApp(root, options) {
         if (!isAdminUser()) { return html; }
         html += '<div class="law-section"><div class="law-head"><h2>استرجاع نسخة</h2></div>';
         html += '<div class="law-meta">الصق نص النسخة واضغط استرجاع. البيانات الحالية هتتبدل بالكامل.</div>';
-        html += '<input type="file" id="law-file" accept=".json,application/json" class="law-input" style="margin-top:10px" />';
+        html += '<div class="law-file-pick" style="margin-top:10px"><input type="file" id="law-file" accept=".json,application/json" /><span class="law-file-btn">اختار ملف</span><span class="law-file-name">مفيش ملف مختار</span></div>';
         html += '<textarea id="law-import" class="law-input law-code" rows="5" placeholder="الصق نص النسخة هنا" style="margin-top:10px">' + esc(importText) + '</textarea>';
         html += importAsk
             ? '<div class="law-actions"><span class="law-meta">الاسترجاع هيمسح كل البيانات الحالية ويحل محلها النسخة دي. متأكد؟</span>'
@@ -9492,16 +9504,22 @@ function createApp(root, options) {
             logWhoFilter = ''; logKindFilter = ''; logFrom = ''; logTo = ''; render();
         } else if (act === 'docfilter') {
             docFilter = data.view; render();
+        } else if (act === 'case-filters') {
+            caseFiltersOpen = !caseFiltersOpen; render();
+        } else if (act === 'case-filters-clear') {
+            ['caseLawyer', 'caseType', 'caseStatus', 'caseCourt', 'caseStage', 'branch'].forEach((k) => { search[k] = ''; });
+            caseFiltersOpen = false; render();
         } else if (act === 'case-filter') {
             const parts = String(data.id || '').split('|');
             const key = caseFilterKey(parts[0]);
             const val = parts.slice(1).join('|');
             search[key] = (search[key] === val) ? '' : val;
+            caseFiltersOpen = false;
             render();
         } else if (act === 'case-filter-reset') {
             search.caseType = ''; search.caseStatus = ''; search.caseCourt = ''; render();
         } else if (act === 'filter-lawyer') {
-            if (data.kind === 'session') search.sessionLawyer = data.id; else search.caseLawyer = data.id;
+            if (data.kind === 'session') search.sessionLawyer = data.id; else { search.caseLawyer = data.id; caseFiltersOpen = false; }
             render();
         } else if (act === 'result') {
             view = 'sessions';
@@ -9968,7 +9986,7 @@ function createApp(root, options) {
             if (auth && auth.deleteDoc && path) { auth.deleteDoc(path).catch(() => {}); }
             render(); setFlash('الملف اترفض واتشال'); paintFlash();
         } else if (act === 'filter-branch') {
-            search.branch = String(data.id || ''); render();
+            search.branch = String(data.id || ''); caseFiltersOpen = false; render();
         } else if (act === 'branch-add') {
             const el = root.querySelector('#branch-new');
             const v = el ? String(el.value || '').trim() : '';
@@ -10305,8 +10323,13 @@ function createApp(root, options) {
         if (t.id === 'law-task-remind') { toggleTaskRemind(!!t.checked); return; }
         if (t.id === 'law-log-who') { logWhoFilter = t.value; render(); return; }
         if (t.id === 'law-log-kind') { logKindFilter = t.value; render(); return; }
-        if (t.id === 'law-log-from') { logFrom = t.value; render(); return; }
-        if (t.id === 'law-log-to') { logTo = t.value; render(); return; }
+        if (t.type === 'file') {
+            const box = t.closest ? t.closest('.law-file-pick') : null;
+            const nm = box ? box.querySelector('.law-file-name') : null;
+            if (nm) { nm.textContent = (t.files && t.files.length) ? t.files[0].name : 'مفيش ملف مختار'; }
+        }
+        if (t.id === 'law-log-from') { logFrom = isoOrEmpty(t.value); render(); return; }
+        if (t.id === 'law-log-to') { logTo = isoOrEmpty(t.value); render(); return; }
         if (t && t.getAttribute && t.getAttribute('name') === 'perm') { refreshPermCount(); return; }
         if (t.id === 'law-doc-file' && t.files && t.files[0]) { uploadDocFile(t.files[0]); return; }
         if (t.id === 'law-ocr-file' && t.files && t.files[0]) { runOcr(t.files[0]); return; }
@@ -11986,6 +12009,32 @@ input,select,textarea{font-size:16px}
 .law-head-note{min-width:0; overflow-wrap:anywhere}
 /* wide screens: the action grid next to a row keeps its own width so the row text stays readable */
 @media (min-width:700px){ .law-row-side.law-act-grid{width:auto} }
+
+/* ===== polish pass 2 (2026-12-23): filters panel, arabic file picker, misc ===== */
+.law-filter-toggle{display:none; gap:8px; flex-wrap:wrap; margin:10px 0 0}
+@media (max-width:640px){
+  .law-filter-toggle{display:flex}
+  .law-filter-panel{display:none; margin-top:10px; background:#fff; border:1px solid #dfe5ea; border-radius:12px; padding:4px 12px 10px}
+  .law-filter-panel.is-open{display:block}
+  .law-filter-panel .law-actions{margin:6px 0}
+  .law-filter-panel .law-meta{margin-top:8px}
+}
+.law-file-pick{position:relative; display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 12px; border:1px solid var(--law-rule); border-radius:10px; background:#fff; cursor:pointer; overflow:hidden}
+.law-file-pick input[type=file]{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; margin:0; padding:0; border:0}
+.law-file-btn{flex:0 0 auto; background:var(--law-teal); color:#fff; border-radius:8px; padding:7px 14px; font-size:13px; font-weight:600}
+.law-file-name{min-width:0; font-size:12.5px; color:var(--law-ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:ltr; text-align:left}
+.law-hbar{grid-template-columns:minmax(78px, 34%) 1fr auto}
+/* dashboard bars keep the same 13px gutter as the rest of the panel */
+.law-panel > .law-hbars, .law-section > .law-hbars, .law-card > .law-hbars{padding:0 13px}
+@media (max-width:640px){
+  .law-hbar{grid-template-columns:minmax(96px, 42%) 1fr auto; align-items:center}
+  .law-hbar-label{white-space:normal; overflow:hidden; text-overflow:clip; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.35}
+}
+details.law-ocr-more{margin-top:6px}
+details.law-ocr-more > summary{cursor:pointer; font-size:12px; color:#8494a0; padding:4px 0; list-style:none}
+details.law-ocr-more > summary::-webkit-details-marker{display:none}
+details.law-ocr-more > summary::before{content:"▾ "; font-size:11px}
+details.law-ocr-more[open] > summary::before{content:"▴ "}
 </style>
 <script id="law-skin-js">
 (function () {
