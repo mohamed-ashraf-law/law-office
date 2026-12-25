@@ -3662,6 +3662,54 @@ function createApp(root, options) {
         return html;
     }
 
+    /* ---- records saved before the links became required ---- */
+    function unlinkedCases() {
+        const ids = {};
+        (db.clients || []).forEach((c) => { ids[c.id] = 1; });
+        return (db.cases || []).filter((c) => !String(c.clientId || '').trim() || !ids[c.clientId]);
+    }
+
+    function unlinkedInvoices() {
+        const ids = {};
+        (db.cases || []).forEach((c) => { ids[c.id] = 1; });
+        return (db.invoices || []).filter((i) => !String(i.caseId || '').trim() || !ids[i.caseId]);
+    }
+
+    function linkRepairCard() {
+        const uc = unlinkedCases();
+        const ui = unlinkedInvoices();
+        if (!uc.length && !ui.length) {
+            return '<div class="law-panel"><div class="law-panel-head"><h2>روابط ناقصة</h2><span class="law-head-note">مفيش</span></div>'
+                + '<div class="law-hint">كل قضية مربوطة بموكل، وكل فاتورة مربوطة بقضية.</div></div>';
+        }
+        let html = '<div class="law-panel"><div class="law-panel-head"><h2>روابط ناقصة</h2>'
+            + '<span class="law-head-note">' + (uc.length + ui.length) + ' سجل</span></div>'
+            + '<div class="law-meta">السجلات دي اتحفظت قبل ما الربط يبقى إلزامي. اختار واربط، أو افتح السجل وعدّله.</div>';
+        uc.forEach((c) => {
+            html += '<div class="law-row"><div class="law-row-main"><div class="law-name">قضية ' + esc(c.number || 'بدون رقم') + '</div>'
+                + '<div class="law-meta">' + esc([c.type, c.court].filter(Boolean).join(' · ')) + (c.type || c.court ? ' · ' : '') + 'من غير موكل</div></div>'
+                + '<div class="law-row-side">'
+                + '<select class="law-input" style="max-width:150px" data-fix-pick="case:' + esc(c.id) + '"><option value="">اختار موكل</option>'
+                + (db.clients || []).map((cl) => '<option value="' + esc(cl.id) + '">' + esc(cl.name) + '</option>').join('')
+                + '</select>'
+                + btn('اربط', 'fix-link', { kind: 'case', id: c.id }, 'law-btn--primary law-btn--sm')
+                + btn('افتح', 'edit', { kind: 'case', id: c.id }, 'law-btn--quiet law-btn--sm')
+                + '</div></div>';
+        });
+        ui.forEach((inv) => {
+            html += '<div class="law-row"><div class="law-row-main"><div class="law-name">فاتورة ' + esc(inv.number || 'بدون رقم') + ' · ' + esc(money(inv.amount)) + '</div>'
+                + '<div class="law-meta">من غير قضية</div></div>'
+                + '<div class="law-row-side">'
+                + '<select class="law-input" style="max-width:170px" data-fix-pick="invoice:' + esc(inv.id) + '"><option value="">اختار قضية</option>'
+                + (db.cases || []).map((c) => '<option value="' + esc(c.id) + '">' + esc(caseLabel(c)) + '</option>').join('')
+                + '</select>'
+                + btn('اربط', 'fix-link', { kind: 'invoice', id: inv.id }, 'law-btn--primary law-btn--sm')
+                + btn('افتح', 'edit', { kind: 'invoice', id: inv.id }, 'law-btn--quiet law-btn--sm')
+                + '</div></div>';
+        });
+        return html + '</div>';
+    }
+
     function viewOffice() {
         const o = officeInfo();
         const ro = !isAdminUser();
@@ -3669,6 +3717,7 @@ function createApp(root, options) {
         const row = (key, label, ph, wide) => '<label class="law-field' + (wide ? ' law-field--wide' : '') + '"><span>' + esc(label) + '</span>'
             + '<input class="law-input" type="text" data-office="' + key + '" value="' + esc(o[key] || '') + '" placeholder="' + esc(ph) + '"' + dis + ' /></label>';
         let html = '<div class="law-head"><h2>بيانات المكتب</h2><span class="law-head-note">تظهر في الهيدر وفي ترويسة الفواتير والتقارير والصياغة</span></div>';
+        html += ro ? '' : linkRepairCard();
         html += branchesPanel();
         html += providerPanel();
         html += '<div class="law-letterhead">' + officeLines().map((l, i) => '<div class="' + (i === 0 ? 'law-lh-name' : 'law-lh-line') + '">' + esc(l) + '</div>').join('') + '</div>';
@@ -6450,6 +6499,11 @@ function createApp(root, options) {
     }
 
     /* ---- fees ---- */
+    function invoiceSelect(name, value) {
+        const list = [{ value: '', label: 'بدون فاتورة' }].concat((db.invoices || []).map((i) => ({ value: i.id, label: (i.number || 'فاتورة') + ' · ' + money(i.amount) })));
+        return field(name, 'الفاتورة (اختياري)', value, { type: 'select', options: list, wide: true, hint: 'لو الدفعة دي سداد فاتورة معينة اختارها، وإلا سيبها فاضية.' });
+    }
+
     function paymentForm() {
         const id = form && form.kind === 'payment' && form.id ? form.id : '';
         const p = id ? (db.payments.find((x) => x.id === id) || {}) : {};
@@ -6458,6 +6512,7 @@ function createApp(root, options) {
             + '<div class="law-form-title">' + (id ? 'تعديل دفعة' : 'تسجيل دفعة') + '</div>'
             + '<div class="law-grid">'
             + caseSelect('caseId', preset, { wide: true, label: 'القضية', emptyLabel: 'اختار القضية' })
+            + invoiceSelect('invoiceId', p.invoiceId || '')
             + field('amount', 'المبلغ (ج.م)', id ? String(p.amount || '') : '', { type: 'number', inputmode: 'numeric', required: true })
             + field('date', 'تاريخ الدفعة', p.date || todayISO(), { type: 'date' })
             + field('method', 'طريقة الدفع', p.method || 'كاش', { type: 'select', options: optionsOf(PAY_METHODS) })
@@ -7788,7 +7843,9 @@ function createApp(root, options) {
             const c = caseById(inv.caseId);
             let row = '<div class="law-row"><div class="law-row-main">'
                 + '<div class="law-name">' + esc(inv.number || 'بدون رقم') + ' · ' + esc(money(inv.amount)) + '</div>'
-                + '<div class="law-meta">' + esc(c ? caseLabel(c) : 'بدون قضية') + (inv.issuedAt ? ' · ' + esc(fmtShort(inv.issuedAt)) : '') + (inv.note ? ' · ' + esc(inv.note) : '') + '</div>'
+                + '<div class="law-meta">' + esc(c ? caseLabel(c) : 'بدون قضية') + (inv.issuedAt ? ' · ' + esc(fmtShort(inv.issuedAt)) : '')
+                + (function () { const paid = (db.payments || []).filter((p) => p.invoiceId === inv.id).reduce((a, p) => a + num(p.amount), 0); return paid > 0 ? ' · مسدد ' + esc(money(paid)) : ''; })()
+                + (inv.note ? ' · ' + esc(inv.note) : '') + '</div>'
                 + '</div><div class="law-row-side">'
                 + btn('نسخ الفاتورة', 'copytext', { kind: 'invoice', id: inv.id }, 'law-btn--quiet law-btn--sm')
                 + (isAdminUser() ? btn('طباعة / PDF', 'print-invoice', { id: inv.id }, 'law-btn--quiet law-btn--sm') : '')
@@ -9227,7 +9284,7 @@ function createApp(root, options) {
             });
         } else if (kind === 'payment') {
             upsert(db.payments, 'payment', id, {
-                caseId: v.caseId || '', amount: num(v.amount), date: v.date || '', method: v.method || 'كاش', note: v.note || '',
+                caseId: v.caseId || '', invoiceId: v.invoiceId || '', amount: num(v.amount), date: v.date || '', method: v.method || 'كاش', note: v.note || '',
                 account: v.account === 'petty' ? 'petty' : 'main',
             });
         } else if (kind === 'deadline') {
@@ -10257,6 +10314,23 @@ function createApp(root, options) {
             pendingDelete = null; save(); render(); setFlash('اتمسح نهائي');
         } else if (act === 'save-who') {
             saveOpen = !saveOpen; render();
+        } else if (act === 'fix-link') {
+            const pick = root.querySelector('[data-fix-pick="' + data.kind + ':' + data.id + '"]');
+            const val = pick ? String(pick.value || '').trim() : '';
+            if (!val) { setFlash('اختار الأول بعدين اضغط اربط'); render(); return; }
+            if (data.kind === 'case') {
+                const c = caseById(data.id);
+                if (!c) { return; }
+                c.clientId = val;
+                c.updatedAt = new Date().toISOString();
+                setFlash('القضية اتربطت بالموكل');
+            } else {
+                const inv = (db.invoices || []).find((x) => x.id === data.id);
+                if (!inv) { return; }
+                inv.caseId = val;
+                setFlash('الفاتورة اتربطت بالقضية');
+            }
+            save(); render();
         } else if (act === 'stale-days') {
             db.office.staleDays = Number(data.id) || 30;
             save(); render(); setFlash('بقى بعد ' + staleDays() + ' يوم');
@@ -10341,6 +10415,24 @@ function createApp(root, options) {
                 const key = required[i].getAttribute('name');
                 setFlash('لازم تكتب: ' + (labels[key] || 'الحقل الناقص'));
                 if (required[i].focus) required[i].focus();
+                return;
+            }
+        }
+        if (kind === 'case') {
+            const cl = f.querySelector('[name="clientId"]');
+            if (cl && (!String(cl.value || '').trim() || cl.value === '__new_client__')) {
+                setFlash('اختار الموكل الأول — القضية مش بتتحفظ من غير موكل');
+                render();
+                if (cl.focus) cl.focus();
+                return;
+            }
+        }
+        if (kind === 'invoice') {
+            const cs = f.querySelector('[name="caseId"]');
+            if (cs && !String(cs.value || '').trim()) {
+                setFlash('اختار القضية الأول — الفاتورة مش بتتحفظ من غير قضية');
+                render();
+                if (cs.focus) cs.focus();
                 return;
             }
         }
